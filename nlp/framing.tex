@@ -1,0 +1,96 @@
+\documentclass[a4paper,fleqn]{cas-sc}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{booktabs,tabularx,amsmath,amssymb,graphicx,lineno}
+\makeatletter
+\ExplSyntaxOn
+% Preserve the CAS keyword inset using a zero-width overlap.
+\RenewDocumentEnvironment{Abstract}{o}
+  {
+    \group_begin:
+    \IfValueT{#1}{\def\abstractname{#1}}
+    \parindent=0pt
+    \leftskip=.35\textwidth
+    \box_if_empty:NF \g_stm_key_box
+      {
+        \dim_set:Nn \l_tmpa_dim {\box_ht:N \g_stm_key_box+\box_dp:N \g_stm_key_box}
+        \noindent\hspace*{-.35\textwidth}\rlap{\box\g_stm_key_box}\par
+        \vspace*{-\l_tmpa_dim}
+      }
+    \noindent\abstractname\par
+    \vspace*{-4pt}
+    \noindent\rule{.65\textwidth}{.2pt}\par\footnotesize
+    \ignorespaces
+  }
+  {\par\group_end:}
+\cs_set:Npn \__first_footerline: {\small\sffamily Anurag~et~al.}
+\ExplSyntaxOff
+\makeatother
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\studytable}[1]{\centering\small\setlength{\tabcolsep}{3pt}\input{tables/public_#1.tex}}
+\newcommand{\studyfig}[1]{\centering\includegraphics[width=.9\linewidth]{figures/public_#1.pdf}}
+\input{tables/public_values.tex}
+\input{tables/public_encoder_values.tex}
+\begin{document}
+\let\WriteBookmarks\relax
+\shorttitle{Auditing contrastive biomedical topic maps}
+\shortauthors{Anurag et al.}
+\title[mode=title]{BioContrastTM: Disease-conditioned contrastive topic modeling and evaluation across biomedical corpora}
+\author[1]{Arnob Aich Anurag}[orcid=0009-0005-9953-3484]
+\cormark[1]
+\ead{23-51390-1@student.aiub.edu}
+\author[1]{Faria Sultana}[orcid=0009-0006-5418-8696]
+\author[1]{Shohana Khondoker}[orcid=0009-0001-1657-3140]
+\affiliation[1]{organization={Department of Computer Science, American International University-Bangladesh},city={Dhaka},country={Bangladesh}}
+\cortext[1]{Corresponding author.}
+\begin{abstract}
+Cross-corpus topic models can separate scientific collections by amplifying retrieval vocabulary, changing assignment coverage, or merging documents into a few broad topics. We evaluate BioContrastTM, a supervised contrastive projection that pairs documents within Medical Subject Headings disease categories, and a protocol that measures these effects using a held-out retrieval intersection. The biomedical testbed comprises 4,381 English-language articles from Europe PMC, including 238 articles matching both pharmaceutical and natural-products searches. Across five seeds, the lexical projection increased held-out topic coherence from 0.507 to 0.672 and assignment coverage from 0.697 to 1.000, while the mean number of topics fell from 48.8 to 3.6. With equal cluster counts, coherence differences ranged from about zero to 0.012. A corpus-label-only control reached 0.667 coherence. With frozen PubMedBERT vectors, projection also increased coherence and reduced topic count. Neither encoder jointly supported both overlap-centering comparisons. We derive how assignment coverage shifts corpus exclusivity and present document-level examples showing where a model assigns more articles while losing topical detail.
+\end{abstract}
+\begin{keywords}
+Topic modeling \sep Contrastive learning \sep Biomedical NLP \sep Corpus comparison \sep Evaluation
+\end{keywords}
+\maketitle
+\linenumbers
+
+\section{Introduction}
+Comparative topic modeling asks which themes recur across text collections and which are concentrated in one collection. Scientific search results make this problem difficult. Two collections can share disease vocabulary while the words that define search membership remain visible in their abstracts. Clear separation can therefore coexist with a small number of broad topics or with unreliable assignments for articles retrieved by both searches.
+
+BioContrastTM learns a document projection by contrasting articles from different retrieval corpora within the same disease category. Disease matching reduces the usefulness of disease identity within a training batch. Its incremental effect is an empirical question because other cues remain available. We use pharmaceutical and natural-products research as a testbed and keep articles matching both search predicates out of fitting and model selection. This intersection is an observable retrieval label whose semantic balance is unknown.
+
+The study contributes three elements.
+\begin{itemize}
+\item A disease-conditioned contrastive projection and a corpus-label-only control that measures the contribution of exact disease matching.
+\item An evaluation protocol combining held-out overlap, coverage, and matched topic counts, plus a decomposition that explains how coverage changes exclusivity.
+\item A biomedical case study showing how coherence, coverage, and granularity change jointly under lexical and contextualized representations.
+\end{itemize}
+
+\section{Related work}
+\subsection{Contextualized and comparative topic models}
+Latent Dirichlet allocation models document-topic mixtures from counts \citep{blei}. CombinedTM adds contextualized representations to neural topic inference \citep{bianchi}. BERTopic-style pipelines cluster embeddings and extract terms from aggregated topic documents \citep{berg}. Cross-collection mixtures explicitly decompose shared and collection-specific themes \citep{zhai}. Our pipeline instead estimates corpus prevalence on a shared, fitted map, then evaluates overlap in unseen articles.
+
+Prior comparisons evaluate probabilistic, embedding, seed-driven and word-network approaches \citep{ajinaja,mishra,ravenda,simonetti}. Biomedical applications include rheumatology, periodontics, sarcopenia, and lung cancer immunotherapy \citep{rheumatology,periodontics,immune,lung}. Other studies map home care and hydrogel research and use expert review of topic assignments in a PubMed collection \citep{care,nano,opioid}. These studies motivate model and interpretation comparisons on a defined biomedical frame.
+
+\subsection{Contrastive representation learning}
+Supervised contrastive objectives use labels to define positives and negatives \citep{khosla}. Nguyen and Luu apply contrastive learning to neural topic inference \citep{nguyen}. Wang et al.\ contrast document and topic distributions in DCTM \citep{dctm}. MedConGTM uses taxonomy-aware supervision for clinical code prediction \citep{medcongtm}. BioContrastTM uses disease categories to form comparisons among scientific articles and corpus membership to define similarity within a batch. Its empirical controls isolate the effects of projection, granularity and disease matching.
+
+\begin{table}[pos=htbp]
+\caption{Methodological comparators and their roles}
+\label{tab:prior}
+\centering\small
+\begin{tabularx}{\linewidth}{@{}p{.25\linewidth}YY@{}}
+\toprule
+Approach & Setting & Role here\\
+\midrule
+Cross-collection mixture \citep{zhai} & Shared and corpus-specific topic components & Comparative modeling precedent\\
+LDA and CombinedTM \citep{blei,bianchi} & Probabilistic and contextualized topic inference & Five-seed empirical baselines\\
+BERTopic-style workflow \citep{berg} & Embedding clustering and topic terms & Frozen encoder control\\
+CNTM and DCTM \citep{nguyen,dctm} & Contrastive neural topic inference & Methodological precedents\\
+MedConGTM \citep{medcongtm} & Taxonomy-guided clinical code prediction & Biomedical supervision precedent\\
+BioContrastTM & Disease-matched corpus contrasts & Held-out overlap and assignment checks\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Assessing topic quality and overlap}
+Word coherence, document-level agreement and usefulness to analysts measure different properties \citep{coherence,humanreading,purpose,aura}. Assigning articles to a static map is also a different task from detecting new topics over time \citep{emergence,scisci,temporal}. We therefore interpret coherence together with coverage, top-word diversity, granularity, and the exclusivity of topics assigned to overlap papers. Table~\ref{tab:prior} distinguishes empirical baselines from methodological precedents.
+
+Natural-product libraries and the history of drug development motivate using these corpora as overlapping collections \citep{libraries,trialsucc}. Search interfaces and metadata coverage vary across sources \citep{retrieval,indexing,culbert,geography,publicationmissing}. Linked metadata supports the application case study after model fitting.

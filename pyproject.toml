@@ -1,0 +1,12 @@
+[project]
+name="biocontrasttm"
+version="0.1.0"
+requires-python=">=3.11"
+dependencies=["Babel","torch","requests","numpy","pandas","scipy","scikit-learn","rapidfuzz","pyarrow","openpyxl","matplotlib","gensim>=4.4","sentence-transformers","hdbscan","umap-learn","bertopic","scikit-posthocs","pymannkendall","PyYAML","pytest","ruff"]
+[project.optional-dependencies]
+pdf=["PyMuPDF"]
+ctm=["contextualized-topic-models"]
+[tool.pytest.ini_options]
+pythonpath=["."]
+[tool.setuptools]
+packages=[]

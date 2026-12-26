@@ -1,0 +1,25 @@
+{
+  "creator": "Freepik",
+  "provider": "Flaticon",
+  "license": "Flaticon Free License with attribution",
+  "license_url": "https://media.flaticon.com/license/license.pdf",
+  "assets": [
+    {
+      "name": "database",
+      "page": "https://www.flaticon.com/free-icon/database_9850812",
+      "id": "9850812"
+    },
+    {
+      "name": "neural-network",
+      "page": "https://www.flaticon.com/free-icon/neural-network_8616587",
+      "id": "8616587"
+    },
+    {
+      "name": "data-analysis",
+      "page": "https://www.flaticon.com/free-icon/data-analysis_14254850",
+      "id": "14254850"
+    }
+  ],
+  "attribution": "Icons designed by Freepik from Flaticon",
+  "software": "draw.io / diagrams.net"
+}

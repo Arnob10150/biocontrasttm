@@ -1,0 +1,397 @@
+\documentclass[a4paper,fleqn]{cas-sc}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{booktabs,tabularx,amsmath,amssymb,graphicx,lineno}
+\makeatletter
+\ExplSyntaxOn
+% Preserve the CAS keyword inset using a zero-width overlap.
+\RenewDocumentEnvironment{Abstract}{o}
+  {
+    \group_begin:
+    \IfValueT{#1}{\def\abstractname{#1}}
+    \parindent=0pt
+    \leftskip=.35\textwidth
+    \box_if_empty:NF \g_stm_key_box
+      {
+        \dim_set:Nn \l_tmpa_dim {\box_ht:N \g_stm_key_box+\box_dp:N \g_stm_key_box}
+        \noindent\hspace*{-.35\textwidth}\rlap{\box\g_stm_key_box}\par
+        \vspace*{-\l_tmpa_dim}
+      }
+    \noindent\abstractname\par
+    \vspace*{-4pt}
+    \noindent\rule{.65\textwidth}{.2pt}\par\footnotesize
+    \ignorespaces
+  }
+  {\par\group_end:}
+\cs_set:Npn \__first_footerline: {\small\sffamily Anurag~et~al.}
+\ExplSyntaxOff
+\makeatother
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\studytable}[1]{\centering\small\setlength{\tabcolsep}{3pt}\input{tables/public_#1.tex}}
+\newcommand{\studyfig}[1]{\centering\includegraphics[width=.9\linewidth]{figures/public_#1.pdf}}
+\input{tables/public_values.tex}
+\input{tables/public_encoder_values.tex}
+\input{tables/public_preservation_values.tex}
+\input{tables/public_indexing_values.tex}
+\begin{document}
+\let\WriteBookmarks\relax
+\shorttitle{Neighbourhood-preserving contrastive topic maps}
+\shortauthors{Anurag et al.}
+\title[mode=title]{BioContrastTM: Neighbourhood-preserving contrastive topic modeling of pharmaceutical and natural-products literature}
+\author[1]{Arnob Aich Anurag}[orcid=0009-0005-9953-3484]
+\cormark[1]
+\ead{23-51390-1@student.aiub.edu}
+\author[1]{Faria Sultana}[orcid=0009-0006-5418-8696]
+\author[1]{Md. Yash Rohan}[orcid=0009-0009-8114-7496]
+\affiliation[1]{organization={Department of Computer Science, American International University-Bangladesh},city={Dhaka},country={Bangladesh}}
+\cortext[1]{Corresponding author.}
+\begin{abstract}
+Contrastive projections can make two scientific literatures easy to tell apart while erasing the topical structure an analyst needs. We study this trade-off on 4,193 peer-reviewed, open-access, Scopus-indexed Europe PMC articles from pharmaceutical and natural-products research, holding out 232 articles retrieved by both searches. A disease-conditioned supervised contrastive projection (BioContrastTM) raised held-out topic coherence from 0.472 to 0.635, but supervised contrastive minimizers collapse each class, and the projection kept only 0.338 of each article's ten nearest neighbours. We propose BioContrastTM-NP, which adds an in-batch neighbourhood-preservation term, and the Coverage-Attribution Protocol (CAP), which attributes apparent gains using clustering-free neighbourhood measures, matched-granularity and label-only controls, a closed-form coverage decomposition of corpus exclusivity, an assignment-stability check and a held-out overlap test. With the preservation weight fixed in advance, NP retained 0.458 of neighbourhoods, more in every seed, at unchanged corpus purity (0.986); it exceeded the frozen representation in NPMI in all fifteen matched-granularity comparisons with half the contrast-only loss of term diversity, and gave overlap articles lower exclusivity than Pharma articles in every seed. CAP also exposed what headline metrics hide: density-based topic counts of the projected maps ranged from 3 to 45 under $10^{-6}$ input perturbations, disease matching added nothing over label-only batches, and preservation did not transfer to PubMedBERT. Pharma-enriched papers had higher median Relative Citation Ratios (1.38 versus 0.86), a difference the retrieval labels alone reproduce.
+\end{abstract}
+\begin{keywords}
+Contrastive learning \sep Topic modeling \sep Neighbourhood preservation \sep Evaluation protocol \sep Pharmaceutical and natural-products literature \sep Biomedical NLP
+\end{keywords}
+\maketitle
+\linenumbers
+
+\section{Introduction}
+Comparative topic modeling asks which themes recur across text collections and which are concentrated in one collection. Scientific search results make this problem difficult. Two collections can share disease vocabulary while the words that define search membership remain visible in their abstracts. Clear separation can therefore coexist with a small number of broad topics or with unreliable assignments for articles retrieved by both searches.
+
+BioContrastTM learns a document projection by contrasting articles from different retrieval corpora within the same disease category, and we apply it to a question of scientific interest: how the pharmaceutical and natural-products research literatures separate, and where they overlap. We keep articles matching both search predicates out of fitting and model selection. This intersection is an observable retrieval label whose semantic balance is unknown, and it serves as a held-out probe of how a model treats documents that belong to both literatures. All analyzed articles are peer-reviewed journal publications with free full text, in journals indexed by Scopus in their year of publication.
+
+Corpus-level contrastive supervision has a structural weakness. Every same-corpus article is a positive, and minimizers of supervised contrastive losses collapse each class \citep{graf}, so the objective can separate the corpora by discarding the topical distinctions within them. A single coherence number cannot reveal this: coherence rises when a map merges documents into a few broad topics, and an apparent separation can be an artifact of granularity or coverage. We address both sides of the problem. BioContrastTM-NP adds a relational term that preserves each article's in-batch neighbourhood from the fixed space, and the Coverage-Attribution Protocol (CAP) audits any such projection with controls, clustering-free measures and a decomposition that attribute an observed change to its mechanism.
+
+The study contributes four elements.
+\begin{itemize}
+\item BioContrastTM-NP, a disease-conditioned contrastive projection with a neighbourhood-preservation term whose weight acts as a monotone dial between retained structure and corpus separation; at a weight fixed in advance it retains about a third more of each article's neighbourhood than the contrast-only model with no measurable loss of separation.
+\item CAP, a six-step protocol combining clustering-free kNN overlap and purity, matched-granularity and corpus-label-only controls, a closed-form decomposition of how coverage changes exclusivity, per-corpus tier balance, and a held-out overlap test.
+\item Negative results that CAP makes visible: density-based topic counts of projected maps are unstable under perturbations far below input precision, disease-matched batches add nothing over label-only batches, and the preservation effect does not transfer to a frozen PubMedBERT encoder.
+\item A biomedical testbed restricted to peer-reviewed, freely downloadable, Scopus-indexed articles, released with queries, identifiers, assignments, metrics and code so that the model, the case study and CAP can be rerun on other corpora.
+\end{itemize}
+
+\section{Related work}
+\subsection{Contextualized and comparative topic models}
+Latent Dirichlet allocation models document-topic mixtures from counts \citep{blei}. CombinedTM adds contextualized representations to neural topic inference \citep{bianchi}. BERTopic-style pipelines cluster embeddings and extract terms from aggregated topic documents \citep{berg}. Cross-collection mixtures explicitly decompose shared and collection-specific themes \citep{zhai}. Our pipeline instead estimates corpus prevalence on a shared, fitted map, then evaluates overlap in unseen articles.
+
+Prior comparisons evaluate probabilistic, embedding, seed-driven and word-network approaches \citep{ajinaja,mishra,ravenda,simonetti}. Biomedical applications include rheumatology, periodontics, sarcopenia, and lung cancer immunotherapy \citep{rheumatology,periodontics,immune,lung}. Other studies map home care and hydrogel research and use expert review of topic assignments in a PubMed collection \citep{care,nano,opioid}. These studies motivate model and interpretation comparisons on a defined biomedical frame.
+
+\subsection{Contrastive representation learning}
+Supervised contrastive objectives use labels to define positives and negatives \citep{khosla}. Nguyen and Luu apply contrastive learning to neural topic inference \citep{nguyen}. Wang et al.\ contrast document and topic distributions in DCTM \citep{dctm}. MedConGTM uses taxonomy-aware supervision for clinical code prediction \citep{medcongtm}. Supervised contrastive minimizers are known to collapse each class \citep{graf}, which matters when the classes are whole corpora rather than topics. Relational distillation transfers pairwise structure between representations rather than individual outputs \citep{rkd}. BioContrastTM uses disease categories to form comparisons among scientific articles and corpus membership to define similarity within a batch; BioContrastTM-NP adds a relational term that preserves within-batch neighbourhoods. The empirical controls isolate the effects of projection, preservation, granularity and disease matching.
+
+\begin{table}[pos=htbp]
+\caption{Methodological comparators and their roles}
+\label{tab:prior}
+\centering\small
+\begin{tabularx}{\linewidth}{@{}p{.25\linewidth}YY@{}}
+\toprule
+Approach & Setting & Role here\\
+\midrule
+Cross-collection mixture \citep{zhai} & Shared and corpus-specific topic components & Comparative modeling precedent\\
+LDA and CombinedTM \citep{blei,bianchi} & Probabilistic and contextualized topic inference & Five-seed empirical baselines\\
+BERTopic-style workflow \citep{berg} & Embedding clustering and topic terms & Frozen encoder control\\
+CNTM and DCTM \citep{nguyen,dctm} & Contrastive neural topic inference & Methodological precedents\\
+MedConGTM \citep{medcongtm} & Taxonomy-guided clinical code prediction & Biomedical supervision precedent\\
+Supervised contrastive analysis \citep{graf} & Class collapse at the optimum & Explains the collapse of corpus contrasts\\
+Relational distillation \citep{rkd} & Transfer of pairwise structure & Basis of the preservation term\\
+BioContrastTM ($\lambda=0$) & Disease-matched corpus contrasts & Contrast-only model and ablation\\
+BioContrastTM-NP ($\lambda>0$) & Contrasts with neighbourhood preservation & Proposed model, audited by CAP\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Assessing topic quality and overlap}
+Word coherence, document-level agreement and usefulness to analysts measure different properties \citep{coherence,humanreading,purpose,aura}. Assigning articles to a static map is also a different task from detecting new topics over time \citep{emergence,scisci,temporal}. We therefore interpret coherence together with coverage, top-word diversity, granularity, and the exclusivity of topics assigned to overlap papers. Table~\ref{tab:prior} distinguishes empirical baselines from methodological precedents.
+
+Natural-product libraries and the history of drug development motivate using these corpora as overlapping collections \citep{libraries,trialsucc}. Search interfaces and metadata coverage vary across sources \citep{retrieval,indexing,culbert,geography,publicationmissing}. Linked metadata supports the application case study after model fitting.
+
+\section{Data, model and evaluation}
+\subsection{Biomedical testbed and split}
+Europe PMC queries used title and abstract searches within the PubMed-derived MED collection. The Pharma concepts were pharmaceutical preparations, drug discovery, chemical synthesis and synthetic drugs. The Natural concepts were herbal medicine, phytotherapy, plant extracts, traditional medicine and complementary therapies. Each pure query excluded the other concept block. Bridge required both blocks. Searches covered English-language journal articles with open-access status and excluded preprints, retracted publications, editorials, comments, letters, and published errata. Supplementary files include the exact query syntax and snapshot dates.
+
+Every analyzed article had to be a peer-reviewed, freely obtainable journal publication. We therefore required, record by record, (i) a PubMed-derived journal article (Europe PMC MED source, publication type ``Journal Article'', no preprint record), (ii) free full text and a PDF in PubMed Central and Europe PMC, and (iii) publication in a journal that Scopus covered in the article's publication year. Indexing was decided by matching the print or electronic ISSN to the official Elsevier Scopus Source List (November 2026), counting only serials of source type ``Journal'' whose coverage years include the publication year and excluding titles discontinued before that year. These criteria were applied before deduplication and year matching, so the matched cohort was drawn only from eligible records. The license of each article is recorded in the identifier file. As a second, independent check of journal standing, we matched every analyzed article against two curated, openly verifiable indexes: MEDLINE, whose journals are selected by the National Library of Medicine's review committee (Europe PMC subset code IM), and the Directory of Open Access Journals (DOAJ, journal list of December 2026), which vets open-access journals for peer review and editorial standards. \MedlineN{} articles appeared in a MEDLINE-indexed journal and \DoajN{} in a DOAJ-listed journal; \EitherN{} of 4,193 (\EitherPct{}\%) satisfied at least one, with \PharmaEither{}\%, \NaturalEither{}\% and \BridgeEither{}\% in the Pharma, Natural and Bridge groups. Most chemistry and pharmacology titles outside MEDLINE, such as \emph{Frontiers in Pharmacology} and \emph{Chemical Science}, are DOAJ-listed. The article-level result is released with the identifiers.
+
+We collected up to 180 records using the service's default relevance order in each corpus and year. Local screening required a PubMed identifier, a journal title, matching year, and an abstract with at least 50 words. We deduplicated by DOI and within-year title agreement, with a similarity threshold of 95 on a 100-point scale when a common DOI was unavailable. Inconsistent pure-corpus labels were moved to Bridge. We retained the smaller number of eligible pure articles each year and sampled that number without replacement from each group using seed 42. Each group-year stratum was divided approximately 80/10/10 into training, validation and test. Every Bridge record was held out from model fitting. One record flagged as retracted in the OpenAlex snapshot was excluded downstream of matching. The observation frame ends in a partial and potentially underindexed 2026.
+
+
+The analyzed sample includes \StudyN{} articles, with \TrainingN{} training, \ValidationN{} validation, \TestN{} pure test and \BridgeN{} Bridge articles. Figure~\ref{fig:sample} gives the yearly counts. Supplementary Material A records the cohort flow and linkage. Model inputs and corpus linkage are shown in Fig.~\ref{fig:flow}.
+
+\begin{figure}[pos=htbp]
+\studyfig{sample}
+\caption{Retrieval and analysis sample by year. API hits count matching records before the 180-record cap and local screening. Pharma and Natural were matched within publication year. The 2026 profile reflects a partial indexing year}
+\label{fig:sample}
+\end{figure}
+
+\subsection{Representation and disease-conditioned learning}
+We transformed the cleaned title and abstract into a fixed document vector. \EncoderDescription{} Only these two fields enter the encoder and term extraction. Document identifiers, MeSH, publication year, and corpus membership are excluded from the encoded input. Corpus membership and disease codes are used to construct training batches. We mapped descriptor names in Europe PMC to category C tree numbers in the 2026 MeSH release. Articles with multiple matching codes may appear in multiple batches. An article without eligible codes can still be projected or assigned.
+
+The lexical pipeline smooths inverse document frequency using the training sample size $N_{\mathrm{tr}}$ and document frequency $d_j$ of term $j$. For nonzero term frequency $f_{ij}$ it uses
+\begin{equation}
+ w_{ij}=(1+\log f_{ij})
+ \left[1+\log\frac{1+N_{\mathrm{tr}}}{1+d_j}\right].
+\end{equation}
+Zero frequencies receive zero weight. Unit-normalized rows are transformed with the training-fitted singular vectors, and the resulting 128-dimensional vectors are normalized again. A fixed representation in the frozen baseline means that the representation is held constant while fitting the topic pipeline.
+
+\begin{figure}[pos=htbp]
+\centering\includegraphics[width=\linewidth]{figures/public_workflow.drawio.png}
+\caption{Study workflow created with draw.io. Year-matched pure corpora are divided before model fitting. Disease codes define training pairs. Bridge records are transformed after model selection. OpenAlex and iCite metrics enter after topic assignment. Icons designed by Freepik from Flaticon, used under the attribution license}\label{fig:flow}
+\end{figure}
+
+Let $x_i$ denote a fixed document vector and $\nu(v)=v/\|v\|_2$. The projected vector is
+\begin{equation}
+ z_i=\nu\!\left(W_2D\!\left[\operatorname{GELU}
+  \bigl(\operatorname{LN}(W_1x_i+b_1)\bigr)\right]+b_2\right).
+\end{equation}
+The intermediate layer has 512 coordinates, layer normalization and dropout with probability 0.1. The output dimension is 128. In a batch $B$ of articles sharing a disease code, $P_i$ is the set of other batch members from the same retrieval corpus. The loss averages over positives:
+\begin{equation}
+ \mathcal{L}_B=-\frac{1}{|B|}\sum_{i\in B}
+ \frac{1}{|P_i|}\sum_{j\in P_i}
+ \log\frac{\exp(z_i^\top z_j/\tau)}
+ {\sum_{k\in B\setminus\{i\}}\exp(z_i^\top z_k/\tau)} .
+ \label{eq:loss}
+\end{equation}
+The opposite corpus supplies disease-matched negatives. Eq.~\eqref{eq:loss} treats every same-corpus batch member as a positive, irrespective of topic. Minimizers of supervised contrastive losses collapse each class towards a single point \citep{graf}; here the classes are the two corpora, so the objective rewards separation and is indifferent to, or actively erases, topical structure within each corpus. Disease matching chooses the negatives but does not constrain this within-corpus geometry.
+
+\paragraph{Neighbourhood preservation (BioContrastTM-NP).} To retain topical structure, we add a relational term that keeps each article's in-batch neighbourhood from the fixed space, in the spirit of relational knowledge distillation \citep{rkd}. With $\kappa=0.1$, let
+\begin{equation}
+ p_{ij}=\frac{\exp(x_i^\top x_j/\kappa)}{\sum_{k\in B\setminus\{i\}}\exp(x_i^\top x_k/\kappa)},\qquad
+ q_{ij}=\frac{\exp(z_i^\top z_j/\kappa)}{\sum_{k\in B\setminus\{i\}}\exp(z_i^\top z_k/\kappa)},
+\end{equation}
+for $j\neq i$, using unit-normalized fixed vectors $x_i$. The training objective is
+\begin{equation}
+ \mathcal{L}^{\mathrm{NP}}_B=\mathcal{L}_B+\lambda\,\frac{1}{|B|}\sum_{i\in B}\sum_{j\in B\setminus\{i\}} p_{ij}\log\frac{p_{ij}}{q_{ij}} .
+ \label{eq:np}
+\end{equation}
+Because every batch shares a disease code, the second term asks the projection to keep the distinctions among articles about the same disease while the first separates the corpora. Setting $\lambda=0$ recovers Eq.~\eqref{eq:loss}, which we call BioContrastTM; the preserving variant is BioContrastTM-NP. We fixed $\lambda=1$ before evaluating any preservation run and report $\lambda\in\{0,0.25,4\}$ as a sensitivity analysis. Validation selection uses Eq.~\eqref{eq:np} at $\tau=0.07$ with the same $\lambda$.
+
+For both variants we tried $\tau=0.05,0.07,0.10$ and four epochs per setting, selecting the checkpoint with lowest validation loss evaluated at a common temperature of 0.07. The optimizer was AdamW with learning rate $10^{-3}$. The seed-42 validation set produced \ValidationBatches{} disease-conditioned batches and therefore provides a limited basis for selecting the projection.
+
+\subsection{Topic models and performance measures}
+The frozen and projected pipelines fit cosine UMAP \citep{umap} with 15 neighbors to five dimensions on training documents, followed by HDBSCAN with minimum cluster size 15. The fitted reducer and approximate density prediction were applied to validation, test and Bridge articles. Noise is assigned label $-1$. Latent Dirichlet allocation used 30 topics, five training passes, and a vocabulary cap of 20,000 unigrams. The combined contextualized topic model (CombinedTM) used 30 topics, 20 epochs, and up to 2,000 unigrams alongside the fixed representation. Both assign the topic with the largest estimated posterior membership. These baselines force an assignment for every article. The same term-ranking rule was applied to all assignments. If $f_{wt}$ is the training count of unigram or bigram $w$ in topic $t$ and $L_t=\sum_w f_{wt}$, we used
+\begin{equation}
+ s_{wt}=\frac{f_{wt}}{L_t}\log\left(1+\frac{\bar{L}}{\sum_u f_{wu}}\right),
+ \quad
+ \bar{L}=\frac{1}{T}\sum_{u=1}^{T}L_u .
+\end{equation}
+Bigrams were formed within documents. The top 15 terms per topic were scored using held-out $C_v$, normalized pointwise mutual information (NPMI), and term diversity. For terms with nonzero joint probability the component association is
+\begin{equation}
+ \operatorname{NPMI}(u,v)=
+ \frac{\log\!\big[p(u,v)/(p(u)p(v))\big]}
+ {-\log p(u,v)}.
+\end{equation}
+Probabilities are based on sliding windows in test documents. Terms absent from the test vocabulary cannot inform held-out coherence. Diversity is the fraction of distinct terms in the pooled lists. The metric files also contain silhouette scores and Davies--Bouldin indices where defined. These are geometry-specific. Five seeds (42, 101, 202, 303 and 404) vary fitting while keeping the article split fixed. We report mean and standard deviation. Two-sided exact Wilcoxon tests on five nonzero differences have a minimum possible $p=2/2^5=0.0625$. Paired tests are descriptive and the Holm-adjusted values are included in the reproducibility package.
+
+\subsection{Exclusivity, coverage and the overlap test}
+For topic $t$, let $n_{gt}$ denote assigned training articles of corpus $g$, and let $n_g$ include training articles with no assignment. Then the corpus exclusivity score (CES) is
+\begin{equation}
+ p_{gt}=\frac{n_{gt}}{n_g},\qquad
+ E_t=\frac{p_{Pt}-p_{Nt}}{p_{Pt}+p_{Nt}}.
+ \label{eq:ces}
+\end{equation}
+Assigned test and Bridge articles inherit their training topic's score. Topics with $E_t\geq0.35$ are Pharma-enriched, those with $E_t\leq -0.35$ are Natural-enriched, and the remainder are shared. For strictly positive shares,
+\begin{equation}
+ \frac{p_{Pt}}{p_{Nt}}=\frac{1+E_t}{1-E_t}.
+\end{equation}
+The threshold of 0.35 corresponds to a prevalence ratio of $27/13$ or its reciprocal. A topic can meet the cut with articles from both groups. An endpoint score can arise from a single article and a zero in the other corpus.
+
+Let $q_g$ be the probability of a topic assignment and $r_{gt}$ its prevalence among assigned papers. Substituting $p_{gt}=q_g r_{gt}$ into Eq.~\eqref{eq:ces} gives
+\begin{equation}
+ 2\operatorname{arctanh}(E_t)=
+ \log\frac{q_P}{q_N}+\log\frac{r_{Pt}}{r_{Nt}} .
+ \label{eq:coverage}
+\end{equation}
+This identity holds for positive terms. The first summand is common to all topics. If assigned-topic composition is identical, twice the assignment coverage in one corpus yields $|E_t|=1/3$ for every observed topic. When $q_P/q_N=2$, a conditional ratio of $27/26$ reaches the Pharma threshold. If $1/2<r_{Pt}/r_{Nt}<1$, the conditional comparison even points in the opposite direction from the unconditional comparison.
+
+\begin{figure}[pos=htbp]
+\centering\includegraphics[width=\linewidth]{figures/coverage_identity.pdf}
+\caption{Analytical relationship in Eq.~\eqref{eq:coverage}. The shaded band is the shared interval. The dots mark equal conditional prevalence. Curves are calculated from the equation}\label{fig:identity}
+\end{figure}
+
+For each group and split, assignment coverage is $\hat q_g=\sum_i \mathbb{1}(t_i\ne -1)/n_g$. We compare Bridge absolute CES with each pure test corpus using one-sided Mann--Whitney tests among assigned papers and Cliff's delta,
+\begin{equation}
+ \delta_G=\Pr(|E_B|>|E_G|)-\Pr(|E_B|<|E_G|).
+\end{equation}
+A negative value favors Bridge centering. Holm adjustment covers the two contrasts for the seed-42 map. Scores are discrete and many articles can inherit the same value. This assessment is conditional on the fitted topic map and the ability to assign a topic. In a descriptive sensitivity analysis, we calculated each contrast within publication year and averaged across years with assigned articles from both comparison groups. This gives each available year equal weight. We summarize these contrasts across the five fitting seeds. Robustness analyses mask retrieval-related vocabulary before embedding and term extraction and refit the full projection. We also fit complete-assignment $K$-means at $K=30,50,75$ to both the frozen vectors and the stored contrastive checkpoints. This gives a retrospective comparison on the common test split at each fixed $K$ and with identical topic extraction.
+
+Two additional controls address different design choices. First, we replaced the lexical vectors with frozen 768-dimensional NeuML PubMedBERT embeddings, using revision \texttt{b79526d6} and the model's pooling and tokenizer settings. We repeated the five seeds with the same split and downstream procedures. This is an encoder sensitivity analysis with the lexical fit retained as the primary experiment. Second, in the lexical pipeline, we preserved the number of batches, the per-batch corpus sizes, the eligible participant pools and the disease-conditioned validation criterion. For training only, we resampled members of each corpus independently within these pools, removing the requirement to share a disease code. This control holds the objective and training schedule fixed while relaxing the construction of disease-matched batches.
+
+\subsection{The Coverage-Attribution Protocol}
+The measures above combine into a reusable procedure, which we call the Coverage-Attribution Protocol (CAP). Its purpose is to decide, when a model appears to separate two corpora more cleanly, which part of that appearance reflects the representation and which reflects a coarser partition or a change in how many documents are assigned. Two clustering-free quantities complement the cluster-based measures. For each pure test article, \emph{kNN overlap} is the fraction of its ten nearest training neighbours in the fixed space that remain among its ten nearest training neighbours after projection, and \emph{kNN corpus purity} is the fraction of its ten nearest projected training neighbours that come from its own corpus. Both use cosine similarity and are averaged over test articles. Overlap measures how much topical structure survives; purity measures separation without any clustering or assignment rule.
+
+CAP proceeds in six steps (Fig.~\ref{fig:cap}): (1) record the headline held-out coherence together with assignment coverage in each corpus and the topic count, since a coherence gain reported alone is ambiguous; (2) place the representation on the structure--separation plane given by kNN overlap and kNN purity; (3) apply the matched-granularity check, clustering both representations with $K$-means at equal $K$ and asking whether the coherence gain survives; (4) apply the coverage decomposition of Eq.~\eqref{eq:coverage} and count enriched topics separately in each corpus, which reveals whether exclusivity reflects coverage and whether one corpus has been merged into a few topics while the other keeps its structure; (5) apply the corpus-label-only control, which drops the disease-matching requirement while holding the objective, schedule and pools fixed; and (6) apply the held-out overlap test on intersection documents using Cliff's $\delta$. The outcome is an attribution of the observed change to representation, granularity, or coverage. CAP requires only a held-out split, an assignment rule, and an observable corpus label, so it transfers to other cross-corpus text maps.
+
+\begin{figure}[pos=htbp]
+\centering\includegraphics[width=.6\linewidth]{figures/cap_framework.drawio.png}
+\caption{The Coverage-Attribution Protocol. Each check and control isolates one mechanism by which a model can appear to separate two corpora, and the protocol attributes the observed change to representation, granularity, or coverage}\label{fig:cap}
+\end{figure}
+
+
+\section{Experimental results}
+\subsection{Topic quality, granularity and robustness}
+The unprojected pipeline averaged \FrozenTopics{} topics and the contrastive pipeline averaged \ContrastTopics{}. Their respective mean held-out $C_v$ values were \FrozenCV{} and \ContrastCV{}. The paired $C_v$ difference was $0.163$ with a seed-to-seed standard deviation of $0.041$; it was positive in all five seeds, the smallest attainable two-sided exact $p=0.0625$ (Holm-adjusted $p=1.000$ across the benchmark comparisons). The average proportions of pure test articles assigned were \FrozenCoverage{} and \ContrastCoverage{}. Mean absolute CES among assigned articles was \FrozenCES{} and \ContrastCES{}, respectively (Table~\ref{tab:metrics}). \GranularityOutcome{} Figure~\ref{fig:bench} shows individual seeds to make run-to-run variation visible. Figure~\ref{fig:spaces} shows the first two coordinates of the fitted five-dimensional maps for test and Bridge articles. Coordinates across panels belong to different mappings and have arbitrary scale and orientation.
+
+\begin{table}[pos=htbp]
+\caption{Model benchmarks over five seeds. Values are means with standard deviations in parentheses. Coherence uses held-out text. CES uses the fixed training-derived score. Unassigned is the fraction of pure test articles without a topic}\label{tab:metrics}
+\studytable{benchmark}
+\end{table}
+
+\begin{figure}[pos=htbp]
+\studyfig{benchmarks}
+\caption{Test-set coherence, fraction unassigned, and mean absolute corpus exclusivity for four models. Dots are individual seeds and bars are means}\label{fig:bench}
+\end{figure}
+
+\begin{figure}[pos=htbp]
+\studyfig{spaces}
+\caption{First two fitted coordinates for the seed-42 test and Bridge articles. Panels show the frozen representation and contrastive projection separately. An article may appear in the figure even when the fitted density model gives it no topic}\label{fig:spaces}
+\end{figure}
+
+Masking lexical cues yielded an average of \MaskTopics{} topics and mean held-out coherence of \MaskedCV{}. Mean absolute CES in the masked analysis was \MaskedCES{}. Table~\ref{tab:robustness} shows results from masking and complete-assignment clustering. These checks quantify sensitivity to obvious retrieval vocabulary and clustering granularity. Masking can leave synonyms and writing-style cues that still identify a search group.
+
+The matched-$K$ analysis changed the size of the coherence comparison (Table~\ref{tab:granularity}). At 30 topics, mean $C_v$ was 0.546 for frozen vectors and 0.586 for projected vectors. At 50 and 75 topics, the contrastive differences were 0.034 and 0.010, respectively, versus 0.163 in the density-based comparison. The $C_v$ difference was positive in 5, 5 and 4 of the five seeds at $K=30,50,75$, and the NPMI difference was positive in all fifteen seed-level comparisons. The fixed-$K$ projection increased absolute CES at every cluster count and reduced term diversity by 0.12 to 0.16. These comparisons are descriptive and use a different cluster assignment rule from the density-based analysis. Roughly three quarters of the density-based coherence increase at $K=30$, and more at larger $K$, is therefore attributable to the coarser map; a smaller, consistent gain remains at equal cluster counts, bought with less diverse topic terms.
+
+\begin{table}[pos=htbp]
+\caption{Retrospective matched-granularity analysis. Both representations were clustered with $K$-means using the same topic count and training and test articles. Values are five-seed means. All test articles received a topic}\label{tab:granularity}
+\studytable{granularity}
+\end{table}
+
+Relaxing disease matching during lexical projection training produced mean $C_v=0.636$ and mean absolute CES of $0.976$, compared with $C_v=0.635$ and CES of $0.972$ under disease matching. The models averaged 3.2 and 3.8 topics, respectively. This batch-matched control recovers most of the observed increase in coherence and exclusivity relative to the unprojected model. Table~\ref{tab:ablation} summarizes the results. Its small differences from disease-conditioned training provide limited evidence of a distinct advantage from matching the disease within training batches in this cohort.
+
+With PubMedBERT, the unprojected and projected models averaged \SemanticFrozenTopics{} and \SemanticProjectedTopics{} topics, respectively. Mean $C_v$ was \SemanticFrozenCV{} and \SemanticProjectedCV{}, and coverage was \SemanticFrozenCoverage{} and \SemanticProjectedCoverage{}. Mean absolute CES was \SemanticFrozenCES{} and \SemanticProjectedCES{}. Thus, the combination of higher coherence and coarser partitions was also observed using a frozen biomedical encoder. Table~\ref{tab:encoder} reports the five-seed comparisons. In the PubMedBERT seed-42 map, Cliff's delta for Bridge was \SemanticBridgePharma{} against Pharma and \SemanticBridgeNatural{} against Natural. \SemanticCentering{}
+
+\begin{table}[pos=htbp]
+\caption{Robustness checks. Masked replaces search-related words before fitting the projection and clusters. The three $K$-means settings use the unmasked projected vectors. Values are means and standard deviations over five seeds}\label{tab:robustness}
+\studytable{robustness}
+\end{table}
+
+
+\begin{table}[pos=htbp]
+\caption{PubMedBERT sensitivity across the five seeds. Parentheses are standard deviations. LDA uses word counts.}
+\label{tab:encoder}
+\studytable{encoder}
+\end{table}
+\begin{table}[pos=htbp]
+\caption{Lexical training ablation with matched batch sizes. Results are five-seed means.}
+\label{tab:ablation}
+\studytable{matching_ablation}
+\end{table}
+\subsection{Bridge assignment and center of the score distribution}
+In the seed-42 contrastive map, assignment coverage was \BridgeCoverage{} for Bridge and \PharmaCoverage{} and \NaturalCoverage{} in the Pharma and Natural pure test groups, respectively. Mean absolute CES among assigned articles was \BridgeCES{} in Bridge, \PharmaCES{} in Pharma and \NaturalCES{} in Natural. \CenteringOutcome{} The distribution and the assignment denominator are reported separately in Fig.~\ref{fig:bridge}. Table~\ref{tab:bridge} gives direction and magnitude of the two rank contrasts. In the across-year sensitivity, the projected model's mean Cliff's delta was $+0.271$ against the Pharma group and $-0.284$ against the Natural group, and neither sign was consistent over seeds (the Pharma contrast was positive in four seeds and the Natural contrast negative in four). With the unprojected representation, the corresponding values were $-0.495$ and $-0.362$, negative in every seed. Collapsing the map to a few corpus-sized topics therefore removes the overlap signal that the frozen map carries. These contrasts are conditional on model-specific assignments, which differ in coverage. Threshold counts in Supplementary Material A show how the same assignments move among the three tiers at absolute thresholds of $0.25$, $0.35$ and $0.50$.
+
+\begin{figure}[pos=htbp]
+\studyfig{bridge}
+\caption{Bridge evaluation in the seed-42 contrastive map. The cumulative curves condition on assigned articles. The bars show the fraction assigned among all eligible articles in each evaluation set}\label{fig:bridge}
+\end{figure}
+
+\begin{table}[pos=htbp]
+\caption{Held-out Bridge contrasts in the seed-42 map. Delta is negative when an assigned Bridge article tends to have a lower absolute CES than a pure test article. The $p$ values are one-sided with and without Holm adjustment}\label{tab:bridge}
+\studytable{bridge}
+\end{table}
+
+
+\subsection{Neighbourhood preservation audited by CAP}
+Table~\ref{tab:np} and Fig.~\ref{fig:np} report BioContrastTM-NP beside the contrast-only model; all values use the same five seeds and article split, and we follow the six CAP steps in order.
+
+\emph{Headline.} With $\lambda=1$ fixed in advance, the density-based map averaged \NPOneTopics{} topics (contrast-only: \NPZeroTopics{}), with mean held-out $C_v$ of \NPOneCV{} (\NPZeroCV{}) and term diversity of \NPOneDiversity{} (\NPZeroDiversity{}). On these figures alone, preservation would appear to trade coherence for granularity.
+
+\emph{Assignment-rule stability.} These topic counts are not stable properties of the projected spaces. Reclustering the same projected vectors after adding Gaussian noise with standard deviation $10^{-6}$, below the float16 precision of the stored inputs, changed the HDBSCAN topic count of the contrast-only model between 3 and \NPZeroRangeMax{} and of NP between 3 and \NPOneRangeMax{}; across the projected models the range was 3 to \NPMaskRangeMax{} (Fig.~\ref{fig:np}b). The frozen map stayed between \NPFrozenRangeMin{} and \NPFrozenRangeMax{} topics. Even the difference of at most $1.5\times10^{-7}$ that arises when the same checkpoint is evaluated on a CPU rather than a GPU moved one seed from 15 to 3 topics. Density-based topic counts, and coherence computed on them, are therefore unreliable for comparing projected maps in this setting, so the remaining steps use clustering-free and fixed-$K$ measures.
+
+\emph{Structure and separation.} Without clustering, preservation acts as a monotone dial. kNN overlap with the fixed space rose from \NPZeroOverlap{} at $\lambda=0$ to \NPQuarterOverlap{}, \NPOneOverlap{} and \NPFourOverlap{} at $\lambda=0.25$, 1 and 4, and the increase from $\lambda=0$ to $\lambda=1$ lay between 0.104 and 0.134 in every seed. kNN corpus purity stayed at \NPOnePurity{} at $\lambda=1$ (\NPZeroPurity{} without preservation; seed-level changes within $\pm0.002$) and fell only to \NPFourPurity{} at $\lambda=4$, against \NPFrozenPurity{} in the fixed space. NP thus keeps about a third more of each article's neighbourhood than the contrast-only model at no measurable cost in separation (Fig.~\ref{fig:np}a).
+
+\emph{Matched granularity.} At equal $K$, NP exceeded the frozen representation in NPMI in all fifteen seed-level comparisons and in mean $C_v$ by 0.015 to 0.023 (Table~\ref{tab:npk}), while losing about half as much term diversity as the contrast-only projection (0.07 to 0.08 against 0.12 to 0.16). Compared directly with the contrast-only projection, NP had lower NPMI at $K=30$ and 50 ($-0.026$ and $-0.014$, lower in every seed), similar NPMI at $K=75$, and higher diversity at every $K$. Preservation therefore moves the projection back along the coherence--diversity trade-off towards the fixed space; it does not improve both.
+
+\emph{Coverage and tier balance.} NP's training coverage was \NPOneCovP{} for Pharma and \NPOneCovN{} for Natural articles. By Eq.~\eqref{eq:coverage}, the ratio \NPOneCoverageRatio{} alone produces $|E_t|\approx\NPOneCoverageShift{}$ for topics of identical composition, well below the 0.35 tier threshold. With complete $K$-means assignment at $K=30$, every representation divided the map roughly evenly between the corpora: NP produced \NPOnePharmaTopics{} Pharma-, \NPOneNaturalTopics{} Natural- and \NPOneSharedTopics{} shared-enriched topics on average, close to the frozen \NPFrozenPharmaTopics{}, \NPFrozenNaturalTopics{} and \NPFrozenSharedTopics{}. Shared topics were rare in every representation.
+
+\emph{Label-only control.} Removing disease matching at $\lambda=1$ left separation unchanged (purity \NPLabelPurity{}) and slightly increased kNN overlap (\NPLabelOverlap{} against \NPOneOverlap{}, higher in every seed). Disease-conditioned batches therefore add nothing measurable to NP either: the preservation effect comes from the relational term.
+
+\emph{Held-out overlap.} NP gave assigned Bridge articles lower absolute exclusivity than Pharma test articles in all five seeds (mean $\delta=\NPOneBridgePharma{}$), restoring a contrast that the contrast-only model reversed ($+0.256$, negative in one seed). The contrast with Natural test articles was close to zero (\NPOneBridgeNatural{}, negative in \NPOneBridgeNegNatural{} seeds). Only the frozen map placed Bridge articles below both pure corpora in every seed (Supplementary Material A).
+
+\emph{Masking and encoder.} With masked inputs, NP kept kNN overlap at \NPMaskOverlap{} but purity fell to \NPMaskPurity{}, so part of the separation rests on retrieval vocabulary. With PubMedBERT, preservation raised kNN overlap only from \PBZeroOverlap{} to \PBFourOverlap{}, and the density map stayed at two or three topics for every $\lambda$; the preservation effect did not transfer. The frozen PubMedBERT neighbourhood targets were as sharp as the lexical ones (mean normalized in-batch entropy 0.69 against 0.70) and no more concentrated (mean pairwise cosine 0.155 against 0.136), so a flatter target does not explain the failure, and its cause remains open.
+
+\begin{table}[pos=htbp]
+\caption{Neighbourhood preservation over five seeds. Topics and Unassigned use the density-based map; Range is the minimum and maximum HDBSCAN topic count over seeds and $10^{-6}$ input perturbations. P/N/S counts Pharma-, Natural- and shared-enriched topics under complete $K$-means assignment with $K=30$. $C_v$ shows means with standard deviations. kNN overlap and purity use ten nearest training neighbours of each pure test article and require no clustering. The frozen rows are refits and differ from Table~\ref{tab:metrics} in the last digit, a further instance of the clustering instability discussed in the text}
+\label{tab:np}
+\centering\footnotesize\setlength{\tabcolsep}{2.5pt}
+\resizebox{\linewidth}{!}{\input{tables/public_preservation.tex}}
+\end{table}
+
+\begin{table}[pos=htbp]
+\caption{Matched-granularity comparison of BioContrastTM-NP ($\lambda=1$) with the frozen representation. Both use complete $K$-means assignment on the same articles; $\Delta$ is NP minus frozen, averaged over five seeds}
+\label{tab:npk}
+\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\input{tables/public_preservation_k.tex}
+\end{table}
+
+\begin{figure}[pos=htbp]
+\centering\includegraphics[width=\linewidth]{figures/public_preservation.pdf}
+\caption{CAP view of neighbourhood preservation. (a) Clustering-free structure and separation for each model; bars are seed standard deviations, open markers are the label-only and masked controls at $\lambda=1$, and dotted lines give the purity of the fixed spaces, whose overlap is 1 by definition. Orange markers are PubMedBERT at $\lambda=0$, 0.25, 1 and 4 from left to right. (b) HDBSCAN topic count of each TF--IDF seed (dot) and its range under $10^{-6}$ input perturbations (line)}
+\label{fig:np}
+\end{figure}
+
+\subsection{Document-level diagnostics}
+We selected held-out seed-42 lexical records by fixed rules, taking the lowest PubMed identifier that met each rule, so that the examples are not chosen for effect (Table~\ref{tab:errors}). The rules were: a pure test article without a frozen assignment that the projections place in its own corpus (109 such articles); a pure test article that BioContrastTM-NP places in an opposite-corpus topic (3 articles; the two lowest are shown); an article whose exclusivity sign reverses between the contrast-only and masked models (32 articles); and Bridge articles in a Pharma-enriched or a Natural-enriched NP topic (57 and 116 articles). These examples describe observed outputs. They cannot identify which words caused a decision or estimate the frequency of a pattern beyond the counts given.
+
+\begin{table}[pos=htbp]
+\caption{Rule-selected held-out records in the seed-42 lexical maps. P, N and B denote Pharma, Natural and Bridge. F, CT, M and NP are the frozen, contrast-only, masked and neighbourhood-preserving ($\lambda=1$) models; entries are the corpus exclusivity score of the assigned topic and a dash denotes no assignment}
+\label{tab:errors}
+\centering\small
+\begin{tabularx}{\linewidth}{@{}llYrrrr@{}}
+\toprule
+PubMed ID & Set & Main focus & F & CT & M & NP\\
+\midrule
+\href{https://pubmed.ncbi.nlm.nih.gov/25072167/}{25072167} & P & Hierarchical virtual screening for small-molecule drug discovery & -- & $+0.975$ & $+0.966$ & $+0.979$\\
+\href{https://pubmed.ncbi.nlm.nih.gov/28694751/}{28694751} & P & Magnesium sulfate in the intensive care unit & $-0.958$ & $-0.977$ & $-0.903$ & $-0.931$\\
+\href{https://pubmed.ncbi.nlm.nih.gov/29263622/}{29263622} & P & Botany, pharmacology and chemistry of \emph{Echinophora} species & $-0.840$ & $-0.977$ & $-0.903$ & $-0.931$\\
+\href{https://pubmed.ncbi.nlm.nih.gov/26117852/}{26117852} & N & Endiandric acid derivatives from Lauraceae plants & -- & $-0.977$ & $+0.966$ & $-0.931$\\
+\href{https://pubmed.ncbi.nlm.nih.gov/27337171/}{27337171} & B & Evidence database for natural-medicine research & -- & $+0.975$ & $+0.966$ & $+0.979$\\
+\href{https://pubmed.ncbi.nlm.nih.gov/25709220/}{25709220} & B & Antihyperglycemic effects of a \emph{Pandanus} leaf extract & $-0.958$ & $-0.977$ & $-0.903$ & $-0.993$\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The virtual-screening review has no frozen topic but joins a drug-discovery topic under every projection, which shows how projection buys coverage. Only three of the 384 pure test articles enter an opposite-corpus NP topic. The two shown were retrieved by the Pharma search, yet one is a botanical and phytochemical review of a medicinal plant genus whose content is closer to natural-products research; part of the apparent error therefore reflects noise in search-defined labels rather than in the model. Masking moves the phytochemistry record from a Natural- to a Pharma-enriched topic, consistent with chemistry vocabulary that survives once plant terms are removed. In seed 42, no Bridge article entered a shared NP topic: 57 entered Pharma-enriched topics, 116 Natural-enriched topics and 59 were unassigned, so any Bridge centering in the rank tests reflects lower exclusivity within enriched topics rather than a dedicated shared region.
+
+\subsection{Application case study}
+Figure~\ref{fig:time} shows seed-42 topic shares in the matched yearly sample. The denominator includes rejected documents. The type 2 diabetes and breast neoplasm profiles in Supplementary Material A illustrate how corpus enrichment persists within disease categories. Year matching supports within-sample comparison, and the partial 2026 year is sensitive to indexing.
+
+Finalized pre-2025 Relative Citation Ratio medians were 1.38 and 0.90 in the Pharma- and Natural-enriched tiers of the contrast-only map, and 1.38 and 0.86 in the BioContrastTM-NP map (two-sided Mann--Whitney $p<10^{-30}$ in both). Documented trial shares were 0.0\% and 1.9\% (NP: 0.0\% and 2.3\%). These tiers largely restate the retrieval labels: the contrast-only tiers agree with corpus membership for 3,913 of the 3,961 pure articles (98.8\%), and grouping by search label alone gives medians of 1.37 and 0.91. The citation asymmetry is therefore a property of the two search-defined literatures that the maps reproduce, not a structure the topic model discovers. Citation influence, predicted clinical citations and trial publication type are distinct outcomes \citep{rcr,trial,apt,triangle}. Age and field can shape citation measures, and other translation studies use endpoints such as patent or policy citation \citep{citationage,timemetric,patentclinical,policyimpact}. These descriptive estimates depend on the sample and fitted topic map. Supplementary Material A supplies linkage, denominators, disease and venue profiles, and research-support counts \citep{fund,fundingstandard,grantids}.
+
+\begin{figure}[pos=htbp]
+\studyfig{time}
+\caption{Assignment share by publication year in the year-matched sample. Topics are ordered by prevalence in the pooled sample. The denominator includes unassigned records}\label{fig:time}
+\end{figure}
+\section{Discussion and limitations}
+Corpus-level contrastive supervision separated the pharmaceutical and natural-products literatures almost perfectly in the neighbourhood sense, raising kNN corpus purity from \NPFrozenPurity{} to \NPZeroPurity{}, but it did so by discarding about two thirds of each article's neighbourhood. Headline coherence rewarded this: the contrast-only map scored a higher $C_v$ than LDA, CombinedTM and the fixed space, and at matched cluster counts its advantage over the fixed space shrank by roughly three quarters. The neighbourhood-preservation term changes the trade-off in a controlled way. At the prespecified weight it recovered a consistent share of local structure, with an increase in kNN overlap in every seed and no change in purity, and it kept the matched-granularity NPMI advantage over the fixed space with half the loss of term diversity. It did not produce a representation that dominates both the fixed and the contrast-only spaces: relative to the contrast-only projection it gives up some coherence at small $K$ in exchange for more diverse topics.
+
+CAP was decisive for these conclusions in three places. First, the perturbation check showed that density-based topic counts of projected maps can change by an order of magnitude when inputs move by $10^{-6}$; any claim of the form ``model A finds $n$ topics'' about such maps, including our own contrast-only headline, is unreliable without it. Second, the label-only control showed that disease-matched batches contributed nothing measurable to either variant; in NP they slightly reduced retained structure. The study therefore supports corpus-level contrast plus relational preservation, not disease conditioning as such. Disease availability still defines eligible training participants for the control, and validation still uses disease-conditioned batches, so the comparison concerns exact matching within training batches. Third, the held-out overlap test separated a restored effect, Bridge articles less exclusive than Pharma articles in every NP seed, from one that remained absent, the Natural contrast. Articles that match both searches need not be equally close to both corpora, and lexical masking probes sensitivity to selected vocabulary while leaving other signals available.
+
+The citation profiles illustrate a related caution. Pharma-enriched topics had higher median Relative Citation Ratios than Natural-enriched topics, but the same difference appears when articles are grouped by retrieval label alone. When a topic map is trained to separate two labelled corpora, downstream contrasts between its corpus-enriched tiers should be compared with the label-only contrast before they are attributed to the map.
+
+The experiments share one relevance-ranked, English-language, open-access cohort and one document split. Seed variation measures fitting variation on that split. The eligible validation split yields only \ValidationBatches{} disease-conditioned batch, so checkpoint and temperature selection rest on very little evidence; the matched-count, label-only and perturbation analyses are designed to be informative regardless of which checkpoint is chosen. Of the \NeitherN{} articles outside both secondary indexes, \TopNeitherN{} come from \emph{Evidence-based Complementary and Alternative Medicine}, which Scopus covered in their publication years but which is in neither MEDLINE nor the current DOAJ list; we retained them so that eligibility follows the prespecified Scopus rule rather than current journal status. Retrieval labels are noisy, as the document examples show, so corpus-level exclusivity is bounded by label quality. Topic coherence evaluates top-term statistics, and the document examples illustrate failure modes without expert adjudication. No cross-domain generalization or advantage over published contrastive topic models has been measured.
+
+\section{Conclusion}
+We presented BioContrastTM-NP, a disease-conditioned contrastive projection with an in-batch neighbourhood-preservation term, and CAP, a protocol for auditing what such projections actually change. On peer-reviewed, open-access, Scopus-indexed articles from pharmaceutical and natural-products research, corpus-level contrast separated the two literatures by collapsing their internal structure; preservation recovered a consistent part of that structure without losing separation and kept a matched-granularity coherence advantage over the fixed space. CAP showed that density-based topic counts of projected maps are unstable, that disease matching added nothing over corpus labels, that the preservation effect did not transfer to PubMedBERT, and that the citation contrast between enriched tiers is reproduced by the retrieval labels. Clustering-free neighbourhood measures, matched-granularity and label-only controls, the coverage decomposition and the perturbation check are reusable for any cross-corpus text map.
+
+\section*{Data and code availability}
+Supplementary Material B supplies queries, retrieval counts, analyzed PubMed identifiers, model assignments for every preservation setting, training curves, derived metrics and analysis code. Source records and abstracts are retrievable from Europe PMC using the supplied identifiers, subject to source terms (\url{https://europepmc.org/RestfulWebService}). OpenAlex and NIH iCite are used for descriptive linkage. Journal eligibility uses the publicly downloadable Scopus Source List (November 2026), which is not redistributed. The supplemental archive is supplied with the submission.
+
+\section*{CRediT authorship contribution statement}
+\textbf{Arnob Aich Anurag:} Conceptualization, Methodology, Software, Investigation, Writing -- original draft.
+\textbf{Faria Sultana:} Supervision, Project administration, Validation, Writing -- review and editing.
+\textbf{Md. Yash Rohan:} Investigation, Data curation, Visualization, Writing -- review and editing.
+
+\section*{Funding}
+This research did not receive any specific grant from funding agencies in the public, commercial, or not-for-profit sectors.
+
+\section*{Declaration of competing interest}
+The authors declare no financial or non-financial competing interests.
+
+\section*{Acknowledgements}
+The authors thank American International University-Bangladesh for technical support.
+
+\section*{Supplementary material}
+Supplementary Material A reports retrieval and linkage counts, detailed robustness and application analyses, and validation-loss summaries. Supplementary Material B contains the data and analysis code.
+
+\section*{Declaration of generative AI and AI-assisted technologies in the manuscript preparation process}
+During preparation of this work the authors used OpenAI Codex to assist with analysis-code implementation, presentation of results and manuscript writing. The authors reviewed and edited the material as needed and take responsibility for the content.
+
+\bibliographystyle{unsrtnat}
+\bibliography{refs,public_related,public_review,nlp_refs}
+\end{document}

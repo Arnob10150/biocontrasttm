@@ -1,0 +1,204 @@
+\ifdefined\Numbered
+\documentclass[pdflatex,sn-mathphys-num]{sn-jnl}
+\else
+\documentclass[pdflatex,sn-mathphys-ay]{sn-jnl}
+\fi
+\usepackage{graphicx,booktabs,amsmath,amssymb,tabularx}
+\input glyphtounicode
+\pdfgentounicode=1
+\geometry{bindingoffset=0mm,hcentering,textwidth=31pc}
+\AtBeginDocument{\setlength{\oddsidemargin}{\dimexpr(\paperwidth-\textwidth)/2-1in\relax}%
+\setlength{\evensidemargin}{\oddsidemargin}\hypersetup{hidelinks}}
+\newcommand{\TODO}[1]{\texttt{\detokenize{#1}}}
+\raggedbottom
+\begin{document}
+\title[BioContrastTM]{BioContrastTM: A Domain-Adaptive Contrastive Topic Modeling Framework for Cross-Corpus Biomedical Literature Analysis}
+\author{\fnm{Study protocol} \sur{draft}}
+\affil{\orgname{Author details pending}}
+\abstract{A study of plant-derived pharmaceuticals can belong to two literature searches at once. Removing such articles makes a comparison easier to define but conceals an important test of what the comparison measures. We propose BioContrastTM, a framework for comparing pharmaceutical research with natural products and integrative medicine in Scopus and Web of Science from 2015 through 2026. The design matches publication years and uses disease indexing to construct contrastive training pairs. Only titles and abstracts enter the text encoder. Articles retrieved by both concept searches are held out to test whether their assigned topics have more balanced representation across the two literatures. We derive a prevalence-ratio interpretation of topic exclusivity and show how unequal assignment rates can produce apparent exclusivity even when the distributions among assigned papers coincide. The evaluation separates topic coherence, coverage, and corpus separation and examines sensitivity to search vocabulary, database coverage, and journal discontinuation. This protocol specifies the comparisons and their interpretation. Empirical estimates await the institutional exports.}
+\keywords{Scientometrics, Topic modeling, Biomedical literature, Contrastive learning, Database coverage, Research evaluation}
+\maketitle
+
+\section{Introduction}
+Consider a paper on the isolation of a plant compound followed by a screen for activity against a drug target. An author might describe the experiment as natural product chemistry, pharmacology, or drug discovery. A search that excludes every reference to plant extracts will lose some of the experiments most relevant to understanding how these research traditions meet. Retaining the overlap as a separate set turns this retrieval problem into a testable question.
+
+Topic models have been used to map the priorities of home health care research \citep{care}, the immune microenvironment in sarcopenia \citep{immune}, and cytokine regulation in lung cancer immunotherapy \citep{lung}. Another application traces design strategies for biomedical hydrogel microspheres \citep{nano}. These applications illustrate how topic boundaries depend on the question used to assemble the literature. For a comparison between searches, the researcher also defines a boundary between collections. A model trained to recover that boundary could succeed by recognizing the search terms alone.
+
+The distinction matters for research evaluation. If one collection contains a larger share of clinical studies, differences in citation counts or funding acknowledgements may follow from study design and indexing. A comparison of Scopus and Web of Science in research on the gut microbiota and Alzheimer's disease illustrates the relevance of database choice even within a disease area \citep{dual}. Work on translational scholarship across three databases also links coverage to the distribution of authorship and funding \citep{fund}. We therefore trace differences from retrieval through assignment to the denominators used in each comparison.
+
+We ask three questions. First, does matching by disease during training improve the coherence and separation of topics on unseen documents relative to the same frozen encoder? Second, do papers found by both searches map to topics represented more evenly across the two collections? Third, how sensitive are patterns of impact, clinical orientation, and funding to database coverage and journal inclusion? High separation alone cannot establish that a model captures meaningful scientific differences.
+
+\section{Materials and methods}
+\subsection{Retrieval and study population}
+The sampling frame comprises English-language journal articles published from 2015 through the extraction date in 2026. We restrict Web of Science Core Collection to the Science Citation Index Expanded and Social Sciences Citation Index. Scopus searches cover titles, abstracts, and keywords. Web of Science uses its Topic field. The two fields have different indexing rules, so matched Boolean expressions may retrieve different papers. Table~\ref{tab:retrieval} defines search membership. A paper on chemical synthesis may have no therapeutic application, and an article about integrative care may discuss no natural product.
+
+\begin{table}[htbp]
+\caption{Concept blocks and their role in the study. An asterisk denotes truncation in the database query.}\label{tab:retrieval}
+\small
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+Block or set & Definition\\\midrule
+$P$ & Pharmaceutical preparation*, drug discovery, chemical synthesis, or synthetic drug*.\\
+$N$ & Herbal medicine, phytotherapy, plant extract*, traditional medicine, or complementary therap*.\\
+Pharma & $P\setminus N$. Eligible for training, validation, and testing.\\
+Natural & $N\setminus P$. Eligible for the same splits.\\
+Bridge & $P\cap N$. Reserved for inference after the model is fixed.\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+We normalize digital object identifiers (DOIs) and match remaining candidates by title and year. For records without a common identifier we allow a title similarity of at least 95 on a 100-point scale within year. Distinct nonempty DOIs take precedence over title similarity. Cross-database disagreements in concept membership move to the Bridge set. These disagreements warrant separate inspection because the same paper may satisfy different blocks in different databases. We remove structured abstract headings and exclude abstracts with fewer than 50 words. Retrieval excludes preprints. Linked publication types provide a second screen for retractions and ineligible formats.
+
+Within each year, the smaller eligible corpus sets the sample size for both groups, subject to an annual cap of 3,333 per group. The target is 30,000--40,000 articles per group and up to 5,000 Bridge records. We allocate approximately 80\%, 10\%, and 10\% of each corpus-year stratum to training, validation, and testing. The resulting shares describe a year-matched population. They cannot estimate the relative output of the fields.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=.99\linewidth]{figures/fig1_pipeline_architecture.pdf}
+\caption{Information available at each stage. Disease codes determine pair membership. Only article text enters the frozen encoder. The Bridge set enters after the projection and topic model have been fitted.}\label{fig:flow}
+\end{figure}
+
+\subsection{Disease matching and representation}
+PubMed linkage uses a PubMed identifier or an unambiguous DOI match. We map Medical Subject Headings (MeSH) descriptor identifiers to category C tree numbers using a fixed descriptor release. A descriptor may occupy several positions in the tree. We require an exact shared number and retain each distinct match. Indexing can change over time, as illustrated by work on automatic indexing in chemistry and genetics \citep{indexing}. We will report linkage and disease-code availability by year and group. Papers with no eligible code can still receive a topic.
+
+Figure~\ref{fig:flow} separates text representation from the construction of training batches. For article $i$, let $x_i$ denote the normalized mean-pooled vector from the frozen PubMedBERT embedding model. The input concatenates the cleaned title and abstract. Database identifiers, author keywords, indexing terms, and group labels are excluded. With $\nu(v)=v/\|v\|_2$, the projection is
+\begin{equation}
+ z_i=\nu\!\left(W_2\,D\!\left[\operatorname{GELU}
+  \left(\operatorname{LN}(W_1x_i+b_1)\right)\right]+b_2\right),
+\end{equation}
+where the hidden layer has 512 units, $D$ denotes dropout with probability 0.1 during training, and the output has 128 coordinates. Layer normalization is denoted by $\operatorname{LN}$.
+
+For a disease code, each batch $B$ contains at least two articles from each corpus. Let $P_i$ contain all other members of the batch from the same corpus as $i$. The opposite corpus supplies hard negatives because its articles share the disease code. We minimize
+\begin{equation}
+ \mathcal L_B=-\frac{1}{|B|}\sum_{i\in B}\frac{1}{|P_i|}
+ \sum_{j\in P_i}\log
+ \frac{\exp(z_i^\top z_j/\tau)}
+ {\sum_{k\in B\setminus\{i\}}\exp(z_i^\top z_k/\tau)}.
+\end{equation}
+The training temperatures are 0.05, 0.07, and 0.10. A common temperature of 0.07 when scoring validation batches keeps the selection criterion comparable. We select the epoch and training temperature with the lowest validation loss. Multi-indexed articles can enter several batches, so the objective gives more weight to articles with several eligible codes.
+
+\subsection{Topic estimation and competing models}
+Following the embedding, reduction, clustering, and term extraction sequence used in BERTopic \citep{berg}, we fit uniform manifold approximation and projection (UMAP) on training articles and use hierarchical density-based clustering (HDBSCAN) on five reduced coordinates. We transform held-out articles with the fitted reducer and predict cluster membership without refitting. Label $-1$ denotes an unassigned paper. We also fit $K$-means for $K\in\{30,50,75\}$ to assess dependence on density thresholds.
+
+We aggregate training text within topics. For a unigram or bigram $w$, let $f_{wt}$ be its count in topic $t$, $L_t$ the sum of counts in that topic, and $\bar L$ the average of $L_t$ over assigned topics. We rank terms by
+\begin{equation}
+ s_{wt}=\frac{f_{wt}}{L_t}\log\left(1+\frac{\bar L}{\sum_u f_{wu}}\right).
+\end{equation}
+Two readers will independently review the leading 15 terms and five articles nearest each centroid. Agreement on a common categorical coding scheme will be summarized by Cohen's $\kappa$. Free-text labels are retained separately from the categorical decision.
+
+The comparison includes latent Dirichlet allocation, a combined contextualized topic model, and two unprojected embedding pipelines using MiniLM and PubMedBERT. We use a common term extraction rule so that diversity is comparable across models. The frozen PubMedBERT pipeline is the primary comparator because it isolates the change in representation. We repeat estimation with seeds 42, 101, 202, 303, and 404 on the same document split.
+
+\section{Analytical results and empirical evaluation plan}
+\subsection{What an exclusivity threshold implies}
+For corpus $g$ with $n_g$ training articles, write $p_{gt}=n_{gt}/n_g$. The denominator includes unassigned articles. For every topic observed in at least one corpus define its corpus exclusivity score as
+\begin{equation}\label{eq:ces}
+ E_t=\frac{p_{Pt}-p_{Nt}}{p_{Pt}+p_{Nt}}.
+\end{equation}
+Since both shares are nonnegative, $|E_t|\leq 1$. For positive shares, rearranging Eq.~\eqref{eq:ces} yields
+\begin{equation}
+ \frac{p_{Pt}}{p_{Nt}}=\frac{1+E_t}{1-E_t},
+ \qquad E_t=\tanh\left(\frac12\log\frac{p_{Pt}}{p_{Nt}}\right).
+\end{equation}
+Thus the default threshold of 0.35 requires a prevalence ratio of at least $27/13$. Exclusivity describes a relative excess. A topic can exceed the threshold while appearing frequently in both corpora. Conversely, a single observed paper can produce an endpoint score when its counterpart count is zero. We therefore require the two counts alongside every score.
+
+\begin{table}[htbp]
+\caption{Exact prevalence ratios $p_{Pt}/p_{Nt}$ implied by the classification rule. Interior values are classified as shared.}\label{tab:ratio}
+\centering
+\begin{tabular}{@{}ccc@{}}
+\toprule
+Threshold $h$ & Natural, $E_t\leq-h$ & Pharma, $E_t\geq h$\\
+\midrule
+0.25 & $\leq 3/5$ & $\geq 5/3$\\
+0.35 & $\leq 13/27$ & $\geq 27/13$\\
+0.50 & $\leq 1/3$ & $\geq 3$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{How assignment coverage affects the score}
+Let $q_g$ denote the share of corpus $g$ assigned to any topic and $r_{gt}$ the conditional share of topic $t$ among assigned papers. Since $p_{gt}=q_gr_{gt}$, for positive probabilities
+\begin{equation}\label{eq:coverage}
+ 2\operatorname{arctanh}(E_t)=
+ \log(q_P/q_N)+\log(r_{Pt}/r_{Nt}).
+\end{equation}
+The first term shifts the log ratio of every topic by the same amount. If the conditional distributions coincide, all observed topics have score $(q_P-q_N)/(q_P+q_N)$. Every topic could therefore enter the same exclusive tier solely through a difference in coverage. Table~\ref{tab:ratio} also gives the coverage ratios sufficient for this outcome. Comparing the conditional and unconditional scores and repeating the analysis with complete assignment under $K$-means can distinguish this mechanism from changes in composition.
+
+Figure~\ref{fig:coverage} illustrates a less obvious consequence. A twofold difference in coverage alone yields $|E_t|=1/3$, just inside the default shared interval. If $q_P/q_N=2$, a conditional prevalence ratio of only $27/26$ suffices to reach the Pharma threshold. Even the direction of a contrast can change. When $q_P>q_N$ and $q_N/q_P<r_{Pt}/r_{Nt}<1$, the topic is more common among assigned Natural papers but more common among all Pharma papers. Both comparisons are well-defined. They answer different questions about the populations at risk of receiving the topic.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=.99\linewidth]{figures/coverage_identity.pdf}
+\caption{Analytical relationship between assignment coverage and topic exclusivity. The curves follow Eq.~\eqref{eq:coverage} for three ratios $q_P/q_N$. Dots mark equal conditional prevalence. The shaded band is the shared interval at the default threshold. No article observations enter the curves.}\label{fig:coverage}
+\end{figure}
+
+\subsection{Held-out evaluation}
+Each assigned test or Bridge paper inherits the training score of its topic. For a Bridge article $B$ and an independently drawn pure-corpus test article $G$, we estimate
+\begin{equation}
+ \delta_G=\Pr(|E_B|>|E_G|)-\Pr(|E_B|<|E_G|).
+\end{equation}
+A negative value favors centering. We compare Bridge with each pure corpus using a one-sided Mann--Whitney test and report mean absolute scores, Cliff's delta, and assignment coverage. The rank test concerns stochastic ordering. Its result need not agree with a comparison of means. Shared topic assignments induce ties and common estimation error, so inference is conditional on the fitted topic map.
+
+\begin{table}[htbp]
+\caption{Interpretation of planned checks. Each row identifies a rival explanation for a favorable result.}\label{tab:checks}
+\small
+\begin{tabularx}{\linewidth}{@{}p{.23\linewidth}XX@{}}
+\toprule
+Check & Comparison & Threat addressed\\\midrule
+Lexical masking & Refit after removing retrieval terms and variants & Separation driven by search vocabulary\\
+Coverage & Union versus dual-indexed records & Differences in database scope\\
+Journal status & Retain versus omit post-cutoff records & Unequal end-of-series coverage\\
+Full text & Matched abstracts versus methods and results & Emphasis specific to abstracts\\
+Disease cases & Topic shares within shared codes & Composition across disease areas\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+We evaluate coherence using $C_v$ and normalized pointwise mutual information on held-out text. Diversity is the proportion of distinct entries in the pooled topic term lists. We report the silhouette coefficient and Davies--Bouldin index for assigned articles alongside the unassigned fraction. Distances depend on the representation, limiting comparisons across model families. A model assigning few papers can achieve a high silhouette coefficient by retaining only tight clusters.
+
+For each metric we report the mean and standard deviation over seeds. Paired Wilcoxon signed-rank comparisons use Holm adjustment. With five nonzero differences there are $2^5$ possible sign patterns. Even unanimous differences yield a minimum exact two-sided probability of $2/32=0.0625$. These tests cannot establish significance at 0.05 under this design. The magnitude and consistency of paired differences carry the interpretation. Repeated seeds measure algorithmic variability on a fixed sample.
+
+\subsection{Scientometric comparisons}
+For each year we divide the number of articles assigned to a topic by the number of sampled articles that year. We summarize monotone change using the Mann--Kendall statistic and the median pairwise slope. An incomplete 2026 and delays in indexing can each reduce coverage. Trends should be interpreted alongside an analysis ending in 2025. Topic-level trend tests are exploratory.
+
+Citation counts remain separate by database. The Relative Citation Ratio (RCR) provides an article-level measure of citation influence \citep{rcr}, used, for example, in evaluations of surgical research productivity \citep{trial}. We separate finalized records before 2025 from provisional records in 2025--2026 using both publication year and the snapshot flag. Records outside these combinations require a separate accounting. We compare tiers using Kruskal--Wallis tests and Dunn contrasts with Holm adjustment. The same reporting conventions apply to percentile ranks.
+
+Clinical trial publication types, predicted translation \citep{apt}, and the human, animal, and molecular or cellular coordinates of the Triangle of Biomedicine \citep{triangle} describe different properties. A paper can address a human disease without reporting a trial. A prediction of future clinical citation cannot establish therapeutic effectiveness.
+
+For journal shares $s_j$ and country shares $a_c$, we compute concentration and geographic entropy as
+\begin{equation}
+ H=\sum_j s_j^2,\qquad S=-\sum_{c:a_c>0} a_c\log a_c.
+\end{equation}
+The Gini coefficient complements $H$ by describing inequality among observed venues. We distinguish a recorded funding acknowledgement from confirmed receipt of funding. Where access or country fields are missing, we report the observed denominator. The three most frequent disease codes present in both groups define paired descriptive case studies. Cases can overlap because a paper can carry several codes.
+
+The checks in Table~\ref{tab:checks} include a separate analysis of open-access articles with structured full text. We compare partitions of the same documents using the adjusted Rand index and align term sets by maximum total Jaccard similarity. Assigning zero overlap to unmatched topics penalizes fragmentation. Open-access availability and the presence of structured sections both restrict generalization.
+
+\subsection{Empirical results pending}
+\TODO{RUN_ON_REAL_DATA}. The institutional records and dated journal coverage file have not been supplied. No observed sample size, benchmark result, annotation agreement, or difference between the literatures is reported here.
+
+\section{Discussion}
+The central difficulty in comparing two searches is that the training objective rewards separation by construction. A useful projection must preserve interpretable variation within each collection. For example, a representation that placed every pharmaceutical paper in one cluster and every natural product paper in another would achieve maximal absolute exclusivity while erasing the distinction between synthesis, screening, and clinical evaluation. Coherence, disease-specific composition, and inspection of representative records address different parts of this failure.
+
+The Bridge test also admits several interpretations. Papers on drug--herb interactions might form a coherent specialist literature. A model trained without those papers may assign them to the nearest pure topic or reject them as outliers. A high rejection rate would make apparently central assignments difficult to interpret. The first comparison should therefore be the probability of receiving an assignment, followed by the distribution of scores among assigned papers. Equation~\eqref{eq:coverage} shows why both comparisons matter even when the topics look similar.
+
+Matching by year controls one source of variation in exposure to citations. Changes in indexing practice, differences in journal coverage, and unequal linkage to PubMed remain plausible explanations for observed differences. Removing records after a journal's last covered issue is a coverage check. It provides no evidence about the quality of an individual paper. Likewise, masking a list of words cannot remove all cues to retrieval. A robust separation could still reflect disciplinary writing conventions.
+
+\section{Conclusion}
+BioContrastTM defines a comparison in which articles at the intersection of two searches test a model trained on their differences. The prevalence-ratio derivation gives the exclusivity threshold a direct interpretation and identifies a common shift caused by assignment coverage. Whether the projected representation improves the biomedical comparison remains an empirical question.
+
+\backmatter
+\section*{Declarations}
+\textbf{Funding.} Author confirmation pending.
+
+\textbf{Competing interests.} Author disclosures pending.
+
+\textbf{Ethics approval and consent.} The proposed analysis concerns published bibliographic records. It involves no participant recruitment or patient-level data. Authors should confirm local requirements before submission.
+
+\textbf{Data availability.} Institutional metadata and abstracts are subject to provider terms. A planned Zenodo deposit will contain eligible identifiers, search expressions, and aggregate outputs. No deposit identifier has been issued.
+
+\textbf{Code availability.} Analysis code and synthetic software checks accompany this working draft. Public archiving is pending.
+
+\textbf{Author contributions.} Authorship, roles, and final approval remain to be supplied by the investigators.
+
+\textbf{Use of artificial intelligence.} OpenAI Codex assisted with drafting, programming, and preparation of the workflow figure. The investigators must review the text, sources, code, and empirical results before submission.
+\setlength{\bibsep}{.42em}
+\bibliography{refs}
+\end{document}

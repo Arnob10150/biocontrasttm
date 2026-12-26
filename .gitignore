@@ -1,0 +1,24 @@
+data/*
+!data/README.md
+!data/schema.md
+outputs/
+.env*
+!.env.example
+*.pyc
+__pycache__/
+.*cache/
+*.log
+*.aux
+*.bbl
+*.blg
+*.out
+*.zip
+*.pt
+*.npy
+*.parquet
+
+# LaTeX build artifacts
+*.fdb_latexmk
+*.fls
+*.synctex.gz
+*.abs

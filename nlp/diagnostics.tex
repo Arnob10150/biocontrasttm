@@ -1,0 +1,26 @@
+\subsection{Document-level diagnostics}
+We selected five seed-42 lexical examples to illustrate assignment disagreements and abstentions. These examples describe observed outputs. They cannot identify which words caused a decision or estimate the frequency of each pattern.
+
+\begin{table}[pos=htbp]
+\caption{Illustrative holdout records. P, N and B denote Pharma, Natural and Bridge. F and M are the frozen and masked variants. A dash denotes no assignment.}
+\label{tab:errors}
+\centering\small
+\begin{tabularx}{\linewidth}{@{}llYrrr@{}}
+\toprule
+PubMed ID & Set & Main focus & F & BioContrastTM & M\\
+\midrule
+\href{https://pubmed.ncbi.nlm.nih.gov/29404346/}{29404346} & N & Livestock phytotherapy workshop & -- & $+0.972$ & $-0.925$\\
+\href{https://pubmed.ncbi.nlm.nih.gov/35673392/}{35673392} & N & Computational screen of a plant compound & $-0.094$ & $+0.972$ & $+0.949$\\
+\href{https://pubmed.ncbi.nlm.nih.gov/25709220/}{25709220} & B & Antihyperglycemic evaluation of a leaf extract & -- & $-0.969$ & $-0.925$\\
+\href{https://pubmed.ncbi.nlm.nih.gov/27337171/}{27337171} & B & Natural-medicine research database & -- & $+0.972$ & $+0.949$\\
+\href{https://pubmed.ncbi.nlm.nih.gov/25928885/}{25928885} & P & Machine learning for virtual drug screening & -- & $+0.972$ & $+0.949$\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The workshop flips sign after masking, while the computational screening record enters a Pharma-enriched topic under either projected model. Its retrieval membership and research method point in different directions. The two Bridge records receive strongly signed scores in opposite directions. The virtual screening example illustrates the coverage trade-off. Projection assigns a rejected document to the same broad topic as the natural-medicine database. Table~\ref{tab:errors} illustrates why coverage and exclusivity require interpretation alongside topic granularity.
+
+\subsection{Application case study}
+Figure~\ref{fig:time} shows seed-42 topic shares in the matched yearly sample. The denominator includes rejected documents. The type 2 diabetes and breast neoplasm profiles in Supplementary Material A illustrate how corpus enrichment persists within disease categories. Year matching supports within-sample comparison, and the partial 2026 year is sensitive to indexing.
+
+Finalized pre-2025 Relative Citation Ratio medians were 1.36 and 0.88 in the Pharma- and Natural-enriched tiers. Documented trial shares were 0.0\% and 1.9\%, respectively. Citation influence, predicted clinical citations and trial publication type are distinct outcomes \citep{rcr,trial,apt,triangle}. Age and field can shape citation measures, and other translation studies use endpoints such as patent or policy citation \citep{citationage,timemetric,patentclinical,policyimpact}. These descriptive estimates depend on the sample and fitted topic map. Supplementary Material A supplies linkage, denominators, disease and venue profiles, and research-support counts \citep{fund,fundingstandard,grantids}.

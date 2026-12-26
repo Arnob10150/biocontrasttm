@@ -1,0 +1,38 @@
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds}
+\begin{document}
+\begin{tikzpicture}[
+  font=\footnotesize,
+  node distance=5mm,
+  >={Stealth[length=2mm]},
+  box/.style={rectangle,rounded corners=2pt,draw=black!70,fill=black!3,
+    align=center,inner sep=4pt,minimum height=8mm,text width=40mm},
+  obs/.style={box,fill=black!8},
+  chk/.style={box,fill=blue!6,draw=blue!50},
+  ctl/.style={box,fill=orange!8,draw=orange!60},
+  lbl/.style={font=\scriptsize\itshape,text=black!55},
+  arr/.style={->,draw=black!60,thick}
+]
+\node[obs] (gain) {1\quad Headline result\\ \scriptsize held-out coherence, with coverage per corpus and topic count};
+\node[chk,below=8mm of gain] (knn) {2\quad Structure--separation plane\\ \scriptsize kNN overlap with the fixed space; kNN corpus purity};
+\node[chk,below=of knn] (gran) {3\quad Matched granularity\\ \scriptsize equal $K$: does the coherence gain survive?};
+\node[chk,below=of gran] (cov) {4\quad Coverage and tier balance\\ \scriptsize closed-form coverage term; enriched topics per corpus};
+\node[ctl,below=of cov] (label) {5\quad Label-only control\\ \scriptsize what does disease matching add?};
+\node[chk,below=of label] (overlap) {6\quad Held-out overlap test\\ \scriptsize Bridge vs.\ pure articles, Cliff's $\delta$};
+\node[obs,below=8mm of overlap,fill=green!8,draw=green!50!black] (verdict)
+  {Attribution\\ \scriptsize representation vs.\ granularity vs.\ coverage};
+\begin{scope}[on background layer]
+\node[rectangle,rounded corners=3pt,draw=black!30,dashed,
+  fit=(knn)(gran)(cov)(label)(overlap),inner sep=7pt] (capbox) {};
+\end{scope}
+\node[anchor=south west,font=\scriptsize\bfseries,text=black!60]
+  at ([xshift=1mm,yshift=1pt]capbox.north west) {CAP checks and controls};
+\foreach \a/\b in {gain/knn,knn/gran,gran/cov,cov/label,label/overlap,overlap/verdict}
+  \draw[arr] (\a) -- (\b);
+\node[lbl,right=3mm of gain,text width=30mm] {a model appears to\\ separate two corpora};
+\node[lbl,right=3mm of verdict,text width=30mm] {which part of the\\ separation is real?};
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,324 @@
+\ifdefined\Numbered
+\documentclass[pdflatex,sn-mathphys-num]{sn-jnl}
+\else
+\documentclass[pdflatex,sn-mathphys-ay]{sn-jnl}
+\fi
+\usepackage{graphicx,booktabs,amsmath,amssymb,tabularx,array}
+\input glyphtounicode
+\pdfgentounicode=1
+\geometry{bindingoffset=0mm,hcentering,textwidth=31pc}
+\AtBeginDocument{\setlength{\oddsidemargin}{\dimexpr(\paperwidth-\textwidth)/2-1in\relax}%
+\setlength{\evensidemargin}{\oddsidemargin}\hypersetup{hidelinks}}
+\newcommand{\studytable}[1]{\centering\small\setlength{\tabcolsep}{2.4pt}\input{tables/public_#1.tex}}
+\newcommand{\studyfig}[1]{\centering\includegraphics[width=\linewidth]{figures/public_#1.pdf}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\input{tables/public_values.tex}
+\input{tables/public_encoder_values.tex}
+\raggedbottom
+\begin{document}
+\title[BioContrastTM]{BioContrastTM: Disease-Conditioned Contrastive Topic Modeling for Cross-Corpus Biomedical Literature Analysis}
+\author*[1]{\fnm{Arnob Aich} \sur{Anurag}}\email{23-51390-1@student.aiub.edu}
+\author[1]{\fnm{Faria} \sur{Sultana}}\email{faria.sultana@aiub.edu}
+\author[1]{\fnm{Shohana} \sur{Khondoker}}\email{26-94165-2@student.aiub.edu}
+\affil[1]{\orgdiv{Department of Computer Science},
+\orgname{American International University-Bangladesh},
+\orgaddress{\city{Dhaka},\country{Bangladesh}}}
+
+\abstract{Literature searches for pharmaceutical research and natural products retrieve articles that share diseases, experimental language, and sometimes membership in both collections. We evaluated BioContrastTM, a contrastive topic-modeling framework that uses Medical Subject Headings to match training articles by disease and reserves their retrieval overlap for a held-out test. We assembled a year-matched collection of \StudyN{} English-language journal articles from Europe PMC for 2015--2026, linked article identifiers to OpenAlex and the National Institutes of Health iCite service, and evaluated four topic models over five random seeds. The unprojected and contrastive models obtained mean topic coherence of \FrozenCV{} and \ContrastCV{}, respectively, and assigned \FrozenCoverage{} and \ContrastCoverage{} of the pure-corpus test articles to topics. The models averaged \FrozenTopics{} and \ContrastTopics{} topics. In the seed-42 contrastive map, the mean absolute corpus-exclusivity score among assigned overlap articles was \BridgeCES{}, with assignment coverage of \BridgeCoverage{}. \CenteringOutcome{} An analytical decomposition shows that unequal assignment rates can change the apparent direction of a corpus contrast. We report coverage and granularity alongside coherence and interpret citation profiles within a relevance-ranked open-access sample.}
+\keywords{Scientometrics, Topic modeling, Biomedical literature, Contrastive learning, OpenAlex, Research evaluation}
+\pacs[MSC Classification]{62H30, 68T50}
+\pacs[JEL Classification]{C38, O30}
+\maketitle
+
+\section{Introduction}
+An article on a plant compound screened against a pharmaceutical target may appear in searches for both natural products and drug discovery. Work on natural-product libraries and on compound origins across drug development explains why the overlap is scientifically substantive \citep{libraries,trialsucc}. If the shared articles are discarded, a model can appear to distinguish the fields while learning little beyond the rules used to retrieve them. Held-out articles from the intersection give a direct way to assess this risk. Some may resemble topics present on both sides. Others may form a specialist literature for which both training corpora offer a poor match.
+
+This study treats retrieval, topic assignment, and research evaluation as three separate measurements. Retrieval defines the comparison population. Topic assignment determines which documents contribute to estimates for individual topics. Index coverage determines how many of those documents have usable indicators for citation, translation or collaboration. A corpus with a higher fraction of assigned articles can appear to dominate topics even when the topic distributions among assigned articles are identical.
+
+We investigate three questions. Does a disease-conditioned contrastive projection change held-out coherence, corpus exclusivity, and assignment coverage relative to its frozen input representation? Does the held-out intersection map to topics with more balanced representation across fields? How do publication, citation, and clinical indicators vary across the resulting tiers in the observed sample? The empirical study uses Europe PMC for retrieval, OpenAlex for linked bibliographic metadata, and NIH iCite for article-level influence and translation. Exact source definitions, search strings, and identifiers accompany the analysis.
+
+\section{Related work}
+\subsection{Biomedical topic maps and their evaluation}
+Biomedical topic maps have been used to describe priorities in home health care \citep{care}, the sarcopenia immune microenvironment \citep{immune}, cytokine regulation in lung cancer immunotherapy \citep{lung}, and material design strategies for hydrogel microspheres \citep{nano}. These studies document the thematic structure of particular domains. Our question concerns a rule that divides papers into two pure collections and a shared retrieval set. The overlap acts as independent evaluation data after the topic mapping has been fitted.
+
+Biomedical analyses differ in how they establish validity. \citet{rheumatology} use BERTopic to characterize a curated collection of rheumatology journals. The journal frame makes the scope of their temporal conclusions explicit. \citet{periodontics} use topic analysis to describe the structure of a specialist literature. \citet{opioid} compare LDA and BERTopic on the same PubMed collection and use expert reading to assess representative abstracts. Their manual comparison illustrates an evaluation axis that term co-occurrence alone cannot recover. Outside biomedical applications, combining network and topic modeling can help characterize interdisciplinary emergence \citep{scisci}. Studies that assess emerging trends directly emphasize that static topic assignment and the detection of novelty over time are distinct tasks \citep{emergence,temporal}. We interpret annual shares as the behavior of a fixed map in the sampled years.
+
+Benchmark studies have compared probabilistic and embedding-based models using coherence, separation, and human assessment \citep{ajinaja,mishra}. Seed-driven clustering and networks based on significant term relationships offer other approaches to organizing short or heterogeneous text \citep{ravenda,simonetti}. The BERTopic tutorial gives the clustering and term-weighting workflow used here \citep{berg}. Recent evaluations distinguish word-list coherence, document-to-topic agreement, and usefulness for the intended task \citep{coherence,humanreading,purpose,aura}. We therefore treat test-set coherence as one form of evidence. The held-out retrieval intersection probes overlap, seed agreement probes the reproducibility of assignments on a fixed sample, and matched topic counts probe whether improved coherence accompanies a change in granularity. Table~\ref{tab:related} compares the evidence produced by each closely related approach.
+
+\begin{table}[htbp]
+\caption{Comparison with selected related work. The entries describe reported evaluations and study designs. The studies use different corpora and their scores cannot serve as direct benchmarks for this sample}\label{tab:related}
+\small
+\begin{tabularx}{\linewidth}{@{}p{.24\linewidth}YY@{}}
+\toprule
+Study & Reported design & Question assessed \\\midrule
+\citet{ajinaja} & Compares probabilistic and embedding-based topic models across domains, including PubMed abstracts. & Model quality across datasets and human judgments.\\
+\citet{ravenda} & Seed-driven self-supervision, evaluated on several text collections including PubMed abstracts. & Clustering quality from semantic seed terms.\\
+\citet{simonetti} & Builds a statistically validated word network and benchmarks against common topic models. & Coherence and clustering across heterogeneous collections.\\
+\citet{mishra} & Compares topic models and traces themes over publication years. & Topic interpretability and temporal change in one field.\\
+\citet{immune} and \citet{lung} & Combine bibliometric mapping with BERTopic in specific biomedical domains. & Thematic structure within individual clinical research areas.\\
+\citet{rheumatology} and \citet{periodontics} & Construct thematic maps of bounded specialist literatures. & Themes and research priorities within a defined frame.\\
+\citet{opioid} & Compares LDA and BERTopic on one PubMed corpus with expert review. & Model comparison with document-level expert judgment.\\
+\citet{humanreading} and \citet{coherence} & Examine human assessment of topics and its relation to computational scores. & Validity of metric interpretation and the role of qualitative review.\\
+\citet{culbert} & Compares OpenAlex reference and metadata coverage across matched bibliographic records. & How source coverage affects research measurement.\\
+This study & Fits a disease-conditioned projection to two pure corpora and scores their held-out retrieval intersection. & Coverage, coherence, exclusivity, and the behavior of overlap records under a shared topic map.\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Bibliographic linkage and coverage}
+Coverage also matters after classification. OpenAlex provides a large bibliographic frame whose metadata coverage varies with journal and field \citep{culbert}. Comparisons of free-access scholarly databases show that missing records can have multiple causes \citep{publicationmissing}. Studies of geographic and disciplinary representation identify coverage differences for open-access journals and for China-affiliated research \citep{geography,china}. Evaluations of OpenAlex for performance assessment also distinguish individual and institutional applications from agreement on a common subset \citep{coveragequality,databases}. Research on dataset citations provides a further example in which coverage depends on the database and the object counted \citep{datasets}. Our high linkage rate therefore pertains to a defined MED cohort with identifiers. The citation-agreement estimate addresses the matched papers only.
+
+Linkage design determines which ambiguities enter the study. Multi-phase reference-matching methods can recover cases with incomplete identifiers \citep{matching}. Here, exact PMID agreement favors an auditable join. Missing matches are counted explicitly. Comparisons of MEDLINE interfaces show how field definitions, record updates, and differences in search implementation can change what the same conceptual search retrieves \citep{retrieval}. Automatic Medical Subject Headings (MeSH) indexing can also affect the availability and assignment of descriptors used for disease-conditioned supervision \citep{indexing}. The retrieval frame, disease-eligible batches, and bibliographic links therefore describe different populations.
+
+\subsection{Impact, clinical translation and funding indicators}
+The Relative Citation Ratio (RCR) normalizes citation influence for article evaluation \citep{rcr,trial}. Age effects can persist in normalized citation indicators \citep{citationage}, and apparent impact can evolve substantially within the early citation window \citep{precocious}. Field- and time-normalized Bayesian approaches provide an alternative framework for handling citation exposure \citep{timemetric}. Open-access citation patterns can also differ across disciplines \citep{oacite}. These observations motivate recording the citation snapshot, imposing a publication-year cutoff for raw counts, and reporting finalized and provisional RCR separately.
+
+Predictions of clinical translation and the Triangle of Biomedicine address related questions about the position and future citations of biomedical papers \citep{apt,triangle}. Studies of headache publications show that citation counts and translational impact have different predictors \citep{headacheimpact}. Research on dementia uses later patent or trial citations as explicit labels \citep{patentclinical}. Broader forecasting studies add further signals such as guidelines and policy documents \citep{forecast,policyimpact}. Clinical citation, trial publication, and successful drug development are distinct endpoints. We keep trial publication type and the iCite probability of translation as separate outcomes, with denominators for both.
+
+Studies of authorship, collaboration and funding across indexes show why availability belongs beside each indicator \citep{fund}. Research on fellowship acknowledgments has documented inconsistent reporting conventions \citep{fundingstandard}, while recent project-level analyses show the consequences of missing or incorrect grant identifiers \citep{grantids,acknowledgement}. Linked-open-data studies can validate outputs against project records when such identifiers are available \citep{fundinglinked}. Our measure is the presence of a support record in the retrieval source. It describes recorded support and has no direct interpretation as a funding rate.
+
+\section{Materials and methods}
+\subsection{Retrieval, cohort construction and linkage}
+Europe PMC queries used title and abstract searches within the PubMed-derived MED collection. The Pharma concepts were pharmaceutical preparations, drug discovery, chemical synthesis and synthetic drugs. The Natural concepts were herbal medicine, phytotherapy, plant extracts, traditional medicine and complementary therapies. Each pure query excluded the other concept block. Bridge required both blocks. Searches covered English-language journal articles with open-access status and excluded preprints, retracted publications, editorials, comments, letters, and published errata. Supplementary files include the exact query syntax and snapshot dates.
+
+We collected up to 180 records using the service's default relevance order in each corpus and year. Local screening required a PubMed identifier, a journal title, matching year, and an abstract with at least 50 words. We deduplicated by DOI and within-year title agreement, with a similarity threshold of 95 on a 100-point scale when a common DOI was unavailable. Inconsistent pure-corpus labels were moved to Bridge. We retained the smaller number of eligible pure articles each year and sampled that number without replacement from each group using seed 42. Each group-year stratum was divided approximately 80/10/10 into training, validation and test. Every Bridge record was held out from model fitting. One record flagged as retracted in the OpenAlex snapshot was excluded downstream of matching. The observation frame ends in a partial and potentially underindexed 2026.
+
+We matched OpenAlex and iCite records by identical PubMed identifiers. OpenAlex, whose bibliographic metadata are released under CC0, supplied citation counts and reported institutional countries. Europe PMC provided a second citation series and research-support indicators. The linked citation counts describe the same papers in overlapping indexes, so their agreement is descriptive. Recorded support indicates a grant entry or a publication type beginning with research support. An international article has more than one recorded country and the share is estimated among articles with at least one recorded country. Unmatched or missing indicator values are omitted from the corresponding denominator.
+
+\begin{figure}[htbp]
+\studyfig{sample}
+\caption{Retrieval and analysis sample by year. API hits count matching records before the 180-record cap and local screening. Pharma and Natural were matched within publication year. The 2026 profile reflects a partial indexing year}
+\label{fig:sample}
+\end{figure}
+
+\subsection{Representation and disease-conditioned learning}
+We transformed the cleaned title and abstract into a fixed document vector. \EncoderDescription{} Only these two fields enter the encoder and term extraction. Document identifiers, MeSH, publication year, and corpus membership are excluded from the encoded input. Corpus membership and disease codes are used to construct training batches. We mapped descriptor names in Europe PMC to category C tree numbers in the 2026 MeSH release. Articles with multiple matching codes may appear in multiple batches. An article without eligible codes can still be projected or assigned.
+
+The lexical pipeline smooths inverse document frequency using the training sample size $N_{\mathrm{tr}}$ and document frequency $d_j$ of term $j$. For nonzero term frequency $f_{ij}$ it uses
+\begin{equation}
+ w_{ij}=(1+\log f_{ij})
+ \left[1+\log\frac{1+N_{\mathrm{tr}}}{1+d_j}\right].
+\end{equation}
+Zero frequencies receive zero weight. Unit-normalized rows are transformed with the training-fitted singular vectors, and the resulting 128-dimensional vectors are normalized again. A fixed representation in the frozen baseline means that the representation is held constant while fitting the topic pipeline.
+
+\begin{figure}[htbp]
+\centering\includegraphics[width=\linewidth]{figures/public_workflow.pdf}
+\caption{Study workflow created with draw.io. Year-matched pure corpora are divided before model fitting. Disease codes define training pairs. Bridge records are transformed after model selection. OpenAlex and iCite metrics enter after topic assignment. Icons designed by Freepik from Flaticon, used under the attribution license}\label{fig:flow}
+\end{figure}
+
+Let $x_i$ denote a fixed document vector and $\nu(v)=v/\|v\|_2$. The projected vector is
+\begin{equation}
+ z_i=\nu\!\left(W_2D\!\left[\operatorname{GELU}
+  \bigl(\operatorname{LN}(W_1x_i+b_1)\bigr)\right]+b_2\right).
+\end{equation}
+The intermediate layer has 512 coordinates, layer normalization and dropout with probability 0.1. The output dimension is 128. In a batch $B$ of articles sharing a disease code, $P_i$ is the set of other batch members from the same retrieval corpus. The loss averages over positives:
+\begin{equation}
+ \mathcal{L}_B=-\frac{1}{|B|}\sum_{i\in B}
+ \frac{1}{|P_i|}\sum_{j\in P_i}
+ \log\frac{\exp(z_i^\top z_j/\tau)}
+ {\sum_{k\in B\setminus\{i\}}\exp(z_i^\top z_k/\tau)} .
+ \label{eq:loss}
+\end{equation}
+The opposite corpus supplies disease-matched negatives. We tried $\tau=0.05,0.07,0.10$ and four epochs per setting, selecting the checkpoint with lowest validation loss evaluated at a common temperature of 0.07. The optimizer was AdamW with learning rate $10^{-3}$. The seed-42 validation set produced \ValidationBatches{} disease-conditioned batches and therefore provides a limited basis for selecting the projection.
+
+\subsection{Topic models and performance measures}
+The frozen and projected pipelines fit cosine UMAP \citep{umap} with 15 neighbors to five dimensions on training documents, followed by HDBSCAN with minimum cluster size 15. The fitted reducer and approximate density prediction were applied to validation, test and Bridge articles. Noise is assigned label $-1$. Latent Dirichlet allocation used 30 topics, five training passes, and a vocabulary cap of 20,000 unigrams. The combined contextualized topic model used 30 topics, 20 epochs, and up to 2,000 unigrams alongside the fixed representation. Both assign the topic with the largest estimated posterior membership. These baselines force an assignment for every article. The same term-ranking rule was applied to all assignments. If $f_{wt}$ is the training count of unigram or bigram $w$ in topic $t$ and $L_t=\sum_w f_{wt}$, we used
+\begin{equation}
+ s_{wt}=\frac{f_{wt}}{L_t}\log\left(1+\frac{\bar{L}}{\sum_u f_{wu}}\right),
+ \quad
+ \bar{L}=\frac{1}{T}\sum_{u=1}^{T}L_u .
+\end{equation}
+Bigrams were formed within documents. The top 15 terms per topic were scored using held-out $C_v$, normalized pointwise mutual information (NPMI), and term diversity. For terms with nonzero joint probability the component association is
+\begin{equation}
+ \operatorname{NPMI}(u,v)=
+ \frac{\log\!\big[p(u,v)/(p(u)p(v))\big]}
+ {-\log p(u,v)}.
+\end{equation}
+Probabilities are based on sliding windows in test documents. Terms absent from the test vocabulary cannot inform held-out coherence. Diversity is the fraction of distinct terms in the pooled lists. The metric files also contain silhouette scores and Davies--Bouldin indices where defined. These are geometry-specific. Five seeds (42, 101, 202, 303 and 404) vary fitting while keeping the article split fixed. We report mean and standard deviation. Two-sided exact Wilcoxon tests on five nonzero differences have a minimum possible $p=2/2^5=0.0625$. Paired tests are descriptive and the Holm-adjusted values are included in the reproducibility package.
+
+\subsection{Exclusivity, coverage and the overlap test}
+For topic $t$, let $n_{gt}$ denote assigned training articles of corpus $g$, and let $n_g$ include training articles with no assignment. Then the corpus exclusivity score (CES) is
+\begin{equation}
+ p_{gt}=\frac{n_{gt}}{n_g},\qquad
+ E_t=\frac{p_{Pt}-p_{Nt}}{p_{Pt}+p_{Nt}}.
+ \label{eq:ces}
+\end{equation}
+Assigned test and Bridge articles inherit their training topic's score. Topics with $E_t\geq0.35$ are Pharma-enriched, those with $E_t\leq -0.35$ are Natural-enriched, and the remainder are shared. For strictly positive shares,
+\begin{equation}
+ \frac{p_{Pt}}{p_{Nt}}=\frac{1+E_t}{1-E_t}.
+\end{equation}
+The threshold of 0.35 corresponds to a prevalence ratio of $27/13$ or its reciprocal. A topic can meet the cut with articles from both groups. An endpoint score can arise from a single article and a zero in the other corpus.
+
+Let $q_g$ be the probability of a topic assignment and $r_{gt}$ its prevalence among assigned papers. Substituting $p_{gt}=q_g r_{gt}$ into Eq.~\eqref{eq:ces} gives
+\begin{equation}
+ 2\operatorname{arctanh}(E_t)=
+ \log\frac{q_P}{q_N}+\log\frac{r_{Pt}}{r_{Nt}} .
+ \label{eq:coverage}
+\end{equation}
+This identity holds for positive terms. The first summand is common to all topics. If assigned-topic composition is identical, twice the assignment coverage in one corpus yields $|E_t|=1/3$ for every observed topic. When $q_P/q_N=2$, a conditional ratio of $27/26$ reaches the Pharma threshold. If $1/2<r_{Pt}/r_{Nt}<1$, the conditional comparison even points in the opposite direction from the unconditional comparison.
+
+\begin{figure}[htbp]
+\centering\includegraphics[width=\linewidth]{figures/coverage_identity.pdf}
+\caption{Analytical relationship in Eq.~\eqref{eq:coverage}. The shaded band is the shared interval. The dots mark equal conditional prevalence. Curves are calculated from the equation}\label{fig:identity}
+\end{figure}
+
+For each group and split, assignment coverage is $\hat q_g=\sum_i \mathbb{1}(t_i\ne -1)/n_g$. We compare Bridge absolute CES with each pure test corpus using one-sided Mann--Whitney tests among assigned papers and Cliff's delta,
+\begin{equation}
+ \delta_G=\Pr(|E_B|>|E_G|)-\Pr(|E_B|<|E_G|).
+\end{equation}
+A negative value favors Bridge centering. Holm adjustment covers the two contrasts for the seed-42 map. Scores are discrete and many articles can inherit the same value. This assessment is conditional on the fitted topic map and the ability to assign a topic. In a descriptive sensitivity analysis, we calculated each contrast within publication year and averaged across years with assigned articles from both comparison groups. This gives each available year equal weight. We summarize these contrasts across the five fitting seeds. Robustness analyses mask retrieval-related vocabulary before embedding and term extraction and refit the full projection. We also fit complete-assignment $K$-means at $K=30,50,75$ to both the frozen vectors and the stored contrastive checkpoints. This gives a retrospective comparison on the common test split at each fixed $K$ and with identical topic extraction.
+
+Two additional controls address different design choices. First, we replaced the lexical vectors with frozen 768-dimensional NeuML PubMedBERT embeddings, using revision \texttt{b79526d6} and the model's pooling and tokenizer settings. We repeated the five seeds with the same split and downstream procedures. This is an encoder sensitivity analysis with the lexical fit retained as the primary experiment. Second, in the lexical pipeline, we preserved the number of batches, the per-batch corpus sizes, the eligible participant pools and the disease-conditioned validation criterion. For training only, we resampled members of each corpus independently within these pools, removing the requirement to share a disease code. This control holds the objective and training schedule fixed while relaxing the construction of disease-matched batches.
+
+\subsection{Scientometric profiles}
+OpenAI Codex assisted with analysis-code implementation, figure preparation and manuscript writing. The authors reviewed the work and approved the manuscript. Statistical figures were generated with Matplotlib; the workflow schematic was created in draw.io.
+
+Seed 42 was designated for plots and article-level descriptive analyses. Annual prevalence is defined within the matched sample, including unassigned records in the denominator:
+\begin{equation}
+ A_{yt}=n_{yt}/n_y,\qquad
+ \hat{\beta}_t=\operatorname{median}_{y<y'}\frac{A_{y't}-A_{yt}}{y'-y}.
+\end{equation}
+We show the 12 most frequent assigned topics and report the Mann--Kendall test and Sen slope for each, with a separate analysis ending in 2025. The topic selection and testing are exploratory. For impact profiles we report raw OpenAlex citation counts for papers published before 2025, RCR for finalized records before 2025, and provisional RCR separately. Prediction of clinical translation (APT) and clinical trial publication types are reported separately. These signals describe different stages of research. Profiles compare assigned articles from both pure corpora across tiers using medians for counts or continuous scores, and shares for indicators. Kruskal--Wallis tests across the three tiers are adjusted together. The tests are descriptive because tier membership, age, and discipline are associated and the sample is relevance ranked.
+
+For journal $j$, let $s_j=n_j/\sum_j n_j$ within one pure corpus. We report the Herfindahl--Hirschman index and the five-venue share as descriptive measures:
+\begin{equation}
+ H=\sum_j s_j^2,\qquad S_5=\sum_{j=1}^{5}s_{(j)} ,
+\end{equation}
+where $s_{(j)}$ is the $j$th largest venue share. We profile three prespecified disease codes for type 2 diabetes, breast neoplasms, and Alzheimer disease. An article can occur in more than one profile. Assignment tiers within each code are calculated over all included articles, with unassigned records retained.
+
+\section{Results}
+\subsection{Cohort and bibliographic linkage}
+The analysis included \StudyN{} articles, comprising \PureN{} pure-corpus and \BridgeN{} Bridge articles. The pure corpora supplied \TrainingN{} training, \ValidationN{} validation, and \TestN{} test records. Table~\ref{tab:corpus} gives the numbers before and after screening and matching. The API outputs in Fig.~\ref{fig:sample} illustrate the contrast between raw search hits and the deliberately matched evaluation sample. Search results were retrieved from \APIMin{} to \APIMax{} (UTC).
+
+\begin{table}[htbp]
+\caption{Retrieval and analysis flow. API hits are summed across the 12 year-specific queries per group. Screened-in counts precede deduplication, year matching and the linked retraction check}\label{tab:corpus}
+\studytable{corpus}
+\end{table}
+
+Of the included articles, \OpenAlexN{} linked to OpenAlex and \ICiteN{} to iCite (Table~\ref{tab:linkage}). Across \CitationPairs{} pure-corpus records with both citation counts, the Spearman correlation of OpenAlex and Europe PMC counts was \CitationAgreement{}. This is agreement within the observed linked sample. It does not establish equal citation coverage in the broader literature.
+
+\begin{table}[htbp]
+\caption{Linkage and metadata availability by retrieval group. Countries is the number of papers with at least one institutional country recorded in OpenAlex}\label{tab:linkage}
+\studytable{linkage}
+\end{table}
+
+\subsection{Topic quality, granularity and robustness}
+The unprojected pipeline averaged \FrozenTopics{} topics and the contrastive pipeline averaged \ContrastTopics{}. Their respective mean held-out $C_v$ values were \FrozenCV{} and \ContrastCV{}. The paired $C_v$ difference was $0.166$ with a seed-to-seed standard deviation of $0.014$ and a two-sided exact $p=0.0625$ (Holm-adjusted $p=1.000$ across the benchmark comparisons). The average proportions of pure test articles assigned were \FrozenCoverage{} and \ContrastCoverage{}. Mean absolute CES among assigned articles was \FrozenCES{} and \ContrastCES{}, respectively (Table~\ref{tab:metrics}). \GranularityOutcome{} Figure~\ref{fig:bench} shows individual seeds to make run-to-run variation visible. Figure~\ref{fig:spaces} shows the first two coordinates of the fitted five-dimensional maps for test and Bridge articles. Coordinates across panels belong to different mappings and have arbitrary scale and orientation.
+
+\begin{table}[htbp]
+\caption{Model benchmarks over five seeds. Values are means with standard deviations in parentheses. Coherence uses held-out text. CES uses the fixed training-derived score. Unassigned is the fraction of pure test articles without a topic}\label{tab:metrics}
+\studytable{benchmark}
+\end{table}
+
+\begin{figure}[htbp]
+\studyfig{benchmarks}
+\caption{Test-set coherence, fraction unassigned, and mean absolute corpus exclusivity for four models. Dots are individual seeds and bars are means}\label{fig:bench}
+\end{figure}
+
+\begin{figure}[htbp]
+\studyfig{spaces}
+\caption{First two fitted coordinates for the seed-42 test and Bridge articles. Panels show the frozen representation and contrastive projection separately. An article may appear in the figure even when the fitted density model gives it no topic}\label{fig:spaces}
+\end{figure}
+
+Masking lexical cues yielded an average of \MaskTopics{} topics and mean held-out coherence of \MaskedCV{}. Mean absolute CES in the masked analysis was \MaskedCES{}. Table~\ref{tab:robustness} shows results from masking and complete-assignment clustering. These checks quantify sensitivity to obvious retrieval vocabulary and clustering granularity. Masking can leave synonyms and writing-style cues that still identify a search group.
+
+The matched-$K$ analysis changed the interpretation of the coherence comparison (Table~\ref{tab:granularity}). At 30 topics, mean $C_v$ was 0.580 for frozen vectors and 0.579 for projected vectors. At 50 and 75 topics, the contrastive differences were 0.009 and 0.012, respectively, versus 0.166 in the density-based comparison. The fixed-$K$ projection increased absolute CES at every cluster count and reduced term diversity. These comparisons are descriptive and use a different cluster assignment rule from the density-based analysis. They show that the large density-based coherence increase did not persist when comparing complete assignments at equal cluster counts.
+
+\begin{table}[htbp]
+\caption{Retrospective matched-granularity analysis. Both representations were clustered with $K$-means using the same topic count and training and test articles. Values are five-seed means. All test articles received a topic}\label{tab:granularity}
+\studytable{granularity}
+\end{table}
+
+Relaxing disease matching during lexical projection training produced mean $C_v=0.667$ and mean absolute CES of $0.971$, compared with $C_v=0.672$ and CES of $0.973$ under disease matching. The models averaged 3.8 and 3.6 topics, respectively. This batch-matched control recovers most of the observed increase in coherence and exclusivity relative to the unprojected model. Its small differences from disease-conditioned training provide limited evidence of a distinct advantage from matching the disease within training batches in this cohort.
+
+With PubMedBERT, the unprojected and projected models averaged \SemanticFrozenTopics{} and \SemanticProjectedTopics{} topics, respectively. Mean $C_v$ was \SemanticFrozenCV{} and \SemanticProjectedCV{}, and coverage was \SemanticFrozenCoverage{} and \SemanticProjectedCoverage{}. Mean absolute CES was \SemanticFrozenCES{} and \SemanticProjectedCES{}. Thus, the combination of higher coherence and coarser partitions was also observed using a frozen biomedical encoder. The supplementary table reports all five-seed comparisons. In the PubMedBERT seed-42 map, Cliff's delta for Bridge was \SemanticBridgePharma{} against Pharma and \SemanticBridgeNatural{} against Natural. \SemanticCentering{}
+
+\begin{table}[htbp]
+\caption{Robustness checks. Masked replaces search-related words before fitting the projection and clusters. The three $K$-means settings use the unmasked projected vectors. Values are means and standard deviations over five seeds}\label{tab:robustness}
+\studytable{robustness}
+\end{table}
+
+\subsection{Bridge assignment and center of the score distribution}
+In the seed-42 contrastive map, assignment coverage was \BridgeCoverage{} for Bridge and \PharmaCoverage{} and \NaturalCoverage{} in the Pharma and Natural pure test groups, respectively. Mean absolute CES among assigned articles was \BridgeCES{} in Bridge, \PharmaCES{} in Pharma and \NaturalCES{} in Natural. \CenteringOutcome{} The distribution and the assignment denominator are reported separately in Fig.~\ref{fig:bridge}. Table~\ref{tab:bridge} gives direction and magnitude of the two rank contrasts. In the across-year sensitivity, the projected model's mean Cliff's delta was $-0.737$ against the Pharma group and $+0.204$ against the Natural group. The sign in each contrast was consistent over the five seeds. With the unprojected representation, the corresponding values were $-0.486$ and $-0.330$ among assigned papers. These contrasts are conditional on model-specific assignments, which differ in coverage. Supplementary thresholds show how the same assignments move among the three tiers as the cut varies.
+
+\begin{figure}[htbp]
+\studyfig{bridge}
+\caption{Bridge evaluation in the seed-42 contrastive map. The cumulative curves condition on assigned articles. The bars show the fraction assigned among all eligible articles in each evaluation set}\label{fig:bridge}
+\end{figure}
+
+\begin{table}[htbp]
+\caption{Held-out Bridge contrasts in the seed-42 map. Delta is negative when an assigned Bridge article tends to have a lower absolute CES than a pure test article. The $p$ values are one-sided with and without Holm adjustment}\label{tab:bridge}
+\studytable{bridge}
+\end{table}
+
+\subsection{Topic composition across years and diseases}
+The seed-42 contrastive map assigned \MapAssigned{} of \PureN{} pure articles across the analysis sample. Its topic inventory contained \ReportTopics{} observed topics. Table~\ref{tab:topics} gives the largest topics, their training prevalence components and top terms. \ProminentTopics{} Figure~\ref{fig:time} shows their annual shares. These trajectories describe where the sample was assigned under a fixed map. Database changes and contemporaneous indexing are potential explanations for changes in shares alongside research activity. The supplementary trend table also omits 2026 in a sensitivity analysis.
+
+\begin{table}[htbp]
+\caption{Training counts, CES and highest-weighted terms of the largest observed topics in the seed-42 contrastive map. Topic identifiers are local to the fit}\label{tab:topics}
+\studytable{topics}
+\end{table}
+
+\begin{figure}[htbp]
+\studyfig{time}
+\caption{Assignment share by publication year in the year-matched sample. Topics are ordered by prevalence in the pooled sample. The denominator includes unassigned records}\label{fig:time}
+\end{figure}
+
+\begin{figure}[htbp]
+\studyfig{diseases}
+\caption{Assignment tiers by corpus for the three prespecified MeSH disease codes. Each bar describes the sample for that disease and corpus. Papers with more than one code can appear in multiple panels}\label{fig:diseases}
+\end{figure}
+
+Figure~\ref{fig:diseases} displays the tier composition within the three disease subsets. Within each disease the retrieval label still reflects topic-level vocabulary. The corresponding disease counts and venue concentration estimates accompany the manuscript. We treat these profiles as descriptive because the MeSH screen favors well-indexed records and the same article can contribute to more than one disease code.
+
+\subsection{Citation, translation and funding profiles}
+\ImpactOutcome{} Table~\ref{tab:impact} gives tier-specific indicators with available denominators. The pure sample contained \FinalRCRCount{} finalized pre-2025 RCR observations before topic assignment was imposed. The provisional RCR group is reported separately. Figure~\ref{fig:impact} presents the finalized RCR, APT and clinical trial outcomes. Higher RCR and APT represent different properties and cannot be combined into a single measure of clinical relevance. A clinical trial publication type captures a documented trial, while APT describes predicted clinical citations. The availability of a support record depends partly on completeness of indexing.
+
+\begin{table}[htbp]
+\caption{Citation and translation profiles of assigned pure-corpus articles. Continuous measures are medians and indicator measures are shares. Parentheses give observed denominators. Missing values or unavailable tests are marked by dashes}\label{tab:impact}
+\studytable{impact}
+\end{table}
+
+\begin{figure}[htbp]
+\studyfig{impact}
+\caption{Article-level indicators across corpus-exclusivity tiers. RCR uses finalized pre-2025 records and APT uses available iCite predictions. The first two panels show medians with interquartile ranges. The third shows the share indexed as clinical trials. An absent tier has no bar}\label{fig:impact}
+\end{figure}
+
+\section{Discussion}
+This study separates three possible reasons for a strong topic contrast. Search terms can identify the corpus directly. Disease-conditioned training can amplify differences within the same area. Unequal coverage can shift every topic score even when the assigned-topic distributions coincide. The fixed-encoder comparison and lexical masking address the first two mechanisms imperfectly. Equation~\eqref{eq:coverage} and the assignment proportions show how the third can operate even if terms and representatives appear clinically coherent.
+
+The Bridge evaluation asks a stronger question than whether the projection distinguishes the two pure groups. A map that learns useful shared themes should assign some overlap records to topics represented on both sides. A map that sends overlap records to highly enriched topics may instead divide the intersection between familiar modes. In this study the large density-based difference in coherence accompanied a marked contraction in the topic inventory. Matching the topic count with complete assignment brought the models' coherence much closer, while the projected representation produced higher absolute exclusivity and lower term diversity. A publication map intended to help readers find themes needs enough granularity to distinguish subfields, in addition to good coverage and distinct leading terms. Expert review of representative documents would test whether the finer distinctions are scientifically meaningful \citep{opioid,humanreading}.
+
+The year matching makes topic proportions comparable between groups under the study's selection rule. It cannot recover publication volumes in the parent literatures. Relevance ordering may favor records with strong term matches, the open-access filter changes journal composition, and the partial final year is affected by indexing. Europe PMC, OpenAlex, and iCite share inputs, so comparison of their linked metrics provides triangulation rather than independent replication. We retained missingness in the indicator denominators. The profiles are observational and cannot attribute citation impact or clinical progression to topic membership.
+
+The two encoders produced the same broad coherence--granularity trade-off and different Bridge contrasts. This sensitivity indicates that the geometry of overlap depends on representation as well as the training objective. The corpus-label-only control shows that most of the separation can arise without exact disease matching. It still uses disease availability to define eligible training articles and disease-conditioned validation to choose checkpoints. The contrast therefore estimates the incremental value of exact disease matching in batch construction. The five repetitions address fitting variation on the same split. We did not collect expert labels or validate full-text topic assignments. The continuous score, observed group counts, and separate coverage estimates are therefore more informative than interpreting any one threshold as a universal scientific boundary.
+
+\section{Conclusion}
+BioContrastTM makes a topic comparison auditable by fixing an out-of-training overlap set and linking each topic score to counts from the pure corpora. The contrastive maps achieved higher coherence and coverage and produced substantially fewer topics with both representations. At equal topic counts the coherence differences were small. Exact disease matching contributed little beyond corpus-label supervision in this sample, and neither encoder jointly supported overlap centering. Publishing the exact strata, identifiers, and fit outputs supports replication with different search, index or encoding choices.
+
+\section*{Supplementary information}
+Online Resource 1 contains supplementary tables for exclusivity thresholds, topic trends, disease profiles, venue concentration, citation status, assignment stability, within-year Bridge comparisons, the PubMedBERT sensitivity and the disease-matching control. Online Resource 2 contains the analyzed identifiers, supporting metadata, query specifications, derived results and executable analysis code.
+
+\backmatter
+\section*{Statements and Declarations}
+
+\textbf{Funding.} This research received no external funding.
+
+\textbf{Competing interests.} The authors declare no financial or non-financial competing interests.
+
+\textbf{Ethics and consent.} The analysis used bibliographic records and published abstracts. It involved no recruitment, participant interventions, or patient-level data.
+
+\textbf{Data and code availability.} The data and analysis code supporting this study are provided in Online Resource 2. The archive includes exact search queries, retrieval counts, analyzed PubMed identifiers, article-level metadata, model assignments, aggregate results and scripts. Source records are accessible through \url{https://europepmc.org/RestfulWebService}, \url{https://api.openalex.org/} and \url{https://icite.od.nih.gov/api}. Abstracts can be retrieved using the supplied identifiers and queries, subject to the applicable source terms.
+
+\textbf{Acknowledgements.} The authors thank American International University-Bangladesh for technical support.
+
+\textbf{Author contributions.} Arnob Aich Anurag --- Conceptualization, Methodology, Software, Investigation, Writing -- original draft. Faria Sultana --- Supervision, Project administration, Validation, Writing -- review and editing. Shohana Khondoker --- Investigation, Data curation, Visualization, Writing -- review and editing. All authors reviewed and approved the manuscript.
+
+\textbf{Author identifiers.} Arnob Aich Anurag, \href{https://orcid.org/0009-0005-9953-3484}{0009-0005-9953-3484}; Faria Sultana, \href{https://orcid.org/0009-0006-5418-8696}{0009-0006-5418-8696}; Shohana Khondoker, \href{https://orcid.org/0009-0001-1657-3140}{0009-0001-1657-3140}.
+
+\textbf{Use of artificial intelligence.} OpenAI Codex assisted with code, analysis, figure preparation and manuscript writing. The authors reviewed the work and approved the final text.
+
+\setlength{\bibsep}{.32em}
+\renewcommand{\bibfont}{\small}
+\bibliography{refs,public_related,public_review}
+\end{document}

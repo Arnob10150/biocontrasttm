@@ -1,0 +1,87 @@
+\documentclass[11pt]{article}
+\usepackage[a4paper,margin=28mm]{geometry}
+\usepackage{graphicx,booktabs}
+\usepackage[hidelinks]{hyperref}
+\usepackage{microtype}
+\newsavebox{\suppbox}
+\newcommand{\supp}[1]{%
+\centering\begin{lrbox}{\suppbox}\small\input{tables/public_#1.tex}\end{lrbox}%
+\ifdim\wd\suppbox>\linewidth\resizebox{\linewidth}{!}{\usebox{\suppbox}}%
+\else\usebox{\suppbox}\fi}
+\title{Supplementary Material A\\BioContrastTM supplementary results}
+\author{Arnob Aich Anurag, Faria Sultana and Md. Yash Rohan\\
+\small Department of Computer Science, American International University-Bangladesh\\
+\small Corresponding author: \texttt{23-51390-1@student.aiub.edu}}
+\date{}
+\begin{document}
+\maketitle
+\section{Exclusivity thresholds}
+\begin{table}[htbp]
+\caption{Number of assigned articles in each tier in the seed-42 bridge and pure test sets. Under every cutoff, assignment requires a topic with an estimated training CES}
+\supp{thresholds}
+\end{table}
+\section{Topic trends}
+\begin{table}[htbp]
+\caption{Annual topic shares and Sen slopes for the seed-42 contrast-only topics (up to 12 most common; this map has three). The full-period Mann--Kendall probabilities were adjusted together with Holm's method. The separate period ending in 2025 omits the partial final year}
+\supp{trends}
+\end{table}
+\section{Disease profiles}
+\begin{table}[htbp]
+\caption{Corpus-specific case studies by MeSH disease category. Shares use all sampled papers with the given code. A paper may appear in more than one case study}
+\supp{disease}
+\end{table}
+\section{Venue concentration}
+\begin{table}[htbp]
+\caption{Journal concentration in the year-matched sample. HHI is the sum of squared journal shares}
+\supp{venues}
+\end{table}
+\section{Citation status}
+\begin{table}[htbp]
+\caption{Counts by year and iCite RCR provisional flag. A missing flag includes papers with no linked iCite record or unknown RCR status. A flag alone does not establish that the RCR value is available}
+\supp{rcr}
+\end{table}
+\section{Assignment stability across seeds}
+\begin{table}[htbp]
+\caption{Adjusted Rand index (ARI) for all pairs of fitted seeds on the common pure test set. The HDBSCAN noise label is treated as an additional category, so agreement on unassigned records contributes to ARI}
+\supp{stability}
+\end{table}
+\section{Within-year Bridge comparisons}
+\begin{table}[htbp]
+\caption{Bridge versus pure-corpus test articles among assigned papers. Each seed's difference in mean absolute CES and Cliff's delta are equally weighted across eligible publication years. The table gives five-seed means and the minimum and maximum seed-level deltas. Negative values favor Bridge centering}
+\supp{bridge_year}
+\end{table}
+\section{Neighbourhood preservation: held-out Bridge contrasts}
+\begin{table}[htbp]
+\caption{Bridge versus pure test articles for every preservation setting, using the across-year comparison of the main text. Cliff's delta is averaged over five seeds and is negative when an assigned Bridge article has a lower absolute CES than a pure test article. The last column gives one-sided Holm-adjusted probabilities for seed 42, first against Natural and then against Pharma test articles}
+\supp{preservation_bridge}
+\end{table}
+\section{PubMedBERT encoder sensitivity}
+\begin{table}[htbp]
+\caption{Performance with a fixed PubMedBERT encoder for the embedding pipelines and contextualized topic model. LDA remains a lexical baseline. Mean and standard deviation across five seeds are reported for the same article split}
+\supp{encoder}
+\end{table}
+\section{Disease matching in training}
+\begin{table}[htbp]
+\caption{Effect of relaxing disease matching in the lexical projection. Both conditions use corpus labels, the same training participant pools, disease-conditioned validation and matched batch sizes. Values are means over five fitting seeds}
+\supp{matching_ablation}
+\end{table}
+\clearpage
+\section{Cohort and application metadata}
+
+Bibliographic records are linked by exact PubMed identifier. OpenAlex supplies citation counts and country metadata. Europe PMC supplies its own citation counts and publication types, and the NIH iCite service supplies article-level indicators. Citation counts and finalized Relative Citation Ratios are reported for pre-2025 publications. Trial share is based on publication-type metadata. A research-support record is a grant entry or a research-support publication type. International affiliation is defined among records with at least one known institutional country and requires more than one country. Among pure-corpus papers, the annual topic share uses all records in the matched year as the denominator. Trend estimates use Mann--Kendall and Sen slopes, with Holm adjustment for full-period tests. These are exploratory descriptions of the analyzed sample.
+\begin{table}[htbp]\caption{Retrieval and analysis counts}\supp{corpus}\end{table}
+\begin{table}[htbp]\caption{Identifier linkage and country availability}\supp{linkage}\end{table}
+\begin{table}[htbp]\caption{Largest seed-42 lexical projected topics}\supp{topics}\end{table}
+\begin{table}[htbp]\caption{Citation, trial, funding and affiliation profiles}\supp{impact}\end{table}
+\begin{figure}[htbp]\centering\includegraphics[width=\linewidth]{figures/public_spaces.pdf}\caption{First two fitted coordinates in the lexical run}\end{figure}
+\begin{figure}[htbp]\centering\includegraphics[width=\linewidth]{figures/public_diseases.pdf}\caption{Assignment tiers across three disease subsets}\end{figure}
+\begin{figure}[htbp]\centering\includegraphics[width=\linewidth]{figures/public_impact.pdf}\caption{Citation and translation profiles with observed coverage}\end{figure}
+
+\clearpage
+\section{Checkpoint selection}
+The table summarizes minimum validation loss over epochs at each candidate temperature, averaged across five fits. It describes model selection. The held-out set was evaluated after checkpoint selection.
+\begin{table}[htbp]
+\caption{Mean minimum validation loss by temperature}
+\supp{tau}
+\end{table}
+\end{document}

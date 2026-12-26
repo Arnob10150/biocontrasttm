@@ -1,0 +1,7 @@
+encoder: NeuML/pubmedbert-base-embeddings
+dims: [768,512,128]
+tau: [0.05,0.07,0.10]
+seeds: [42,101,202,303,404]
+thresholds: [0.25,0.35,0.50]
+k: [30,50,75]
+epochs: 5

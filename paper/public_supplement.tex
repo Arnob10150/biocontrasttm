@@ -1,0 +1,63 @@
+\documentclass[11pt]{article}
+\usepackage[a4paper,margin=28mm]{geometry}
+\usepackage{graphicx,booktabs}
+\usepackage[hidelinks]{hyperref}
+\usepackage{microtype}
+\newsavebox{\suppbox}
+\newcommand{\supp}[1]{%
+\centering\begin{lrbox}{\suppbox}\small\input{tables/public_#1.tex}\end{lrbox}%
+\ifdim\wd\suppbox>\linewidth\resizebox{\linewidth}{!}{\usebox{\suppbox}}%
+\else\usebox{\suppbox}\fi}
+\title{Online Resource 1\\BioContrastTM supplementary results}
+\author{Arnob Aich Anurag, Faria Sultana and Shohana Khondoker\\
+\small Department of Computer Science, American International University-Bangladesh\\
+\small Corresponding author: \texttt{23-51390-1@student.aiub.edu}}
+\date{}
+\begin{document}
+\maketitle
+\section{Exclusivity thresholds}
+\begin{table}[htbp]
+\caption{Number of assigned articles in each tier in the seed-42 bridge and pure test sets. Under every cutoff, assignment requires a topic with an estimated training CES}
+\supp{thresholds}
+\end{table}
+\section{Topic trends}
+\begin{table}[htbp]
+\caption{Annual topic shares and Sen slopes for the 12 most common available topics. The full-period Mann--Kendall probabilities were adjusted together with Holm's method. The separate period ending in 2025 omits the partial final year}
+\supp{trends}
+\end{table}
+\section{Disease profiles}
+\begin{table}[htbp]
+\caption{Corpus-specific case studies by MeSH disease category. Shares use all sampled papers with the given code. A paper may appear in more than one case study}
+\supp{disease}
+\end{table}
+\section{Venue concentration}
+\begin{table}[htbp]
+\caption{Journal concentration in the year-matched sample. HHI is the sum of squared journal shares}
+\supp{venues}
+\end{table}
+\section{Citation status}
+\begin{table}[htbp]
+\caption{Counts by year and iCite RCR provisional flag. A missing flag includes papers with no linked iCite record or unknown RCR status. A flag alone does not establish that the RCR value is available}
+\supp{rcr}
+\end{table}
+\section{Assignment stability across seeds}
+\begin{table}[htbp]
+\caption{Adjusted Rand index (ARI) for all pairs of fitted seeds on the common pure test set. The HDBSCAN noise label is treated as an additional category, so agreement on unassigned records contributes to ARI}
+\supp{stability}
+\end{table}
+\section{Within-year Bridge comparisons}
+\begin{table}[htbp]
+\caption{Bridge versus pure-corpus test articles among assigned papers. Each seed's difference in mean absolute CES and Cliff's delta are equally weighted across eligible publication years. The table gives five-seed means and the minimum and maximum seed-level deltas. Negative values favor Bridge centering}
+\supp{bridge_year}
+\end{table}
+\section{PubMedBERT encoder sensitivity}
+\begin{table}[htbp]
+\caption{Performance with a fixed PubMedBERT encoder for the embedding pipelines and contextualized topic model. LDA remains a lexical baseline. Mean and standard deviation across five seeds are reported for the same article split}
+\supp{encoder}
+\end{table}
+\section{Disease matching in training}
+\begin{table}[htbp]
+\caption{Effect of relaxing disease matching in the lexical projection. Both conditions use corpus labels, the same training participant pools, disease-conditioned validation and matched batch sizes. Values are means over five fitting seeds}
+\supp{matching_ablation}
+\end{table}
+\end{document}

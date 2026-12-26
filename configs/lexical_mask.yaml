@@ -1,0 +1,1 @@
+pattern: '\b(?:herb\w*|botanic\w*|extract\w*|phytotherap\w*|synthe\w*|pharma\w*|drugs?|remed\w*|traditional medicine|complementary therap\w*|plant\w*)\b'

@@ -1,0 +1,5 @@
+- Contrastive topic maps of pharmaceutical and natural-products research.
+- Neighbourhood preservation keeps 0.458 of local structure versus 0.338.
+- Corpus purity stays at 0.986 while coherence beats frozen vectors at equal K.
+- The Coverage-Attribution Protocol separates projection gains from coarser partitions.
+- 4,193 open-access, Scopus-indexed Europe PMC articles with a held-out overlap set.
