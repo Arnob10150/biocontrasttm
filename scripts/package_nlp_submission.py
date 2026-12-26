@@ -78,6 +78,7 @@ def package():
             "nlp_refs.bib",
             "highlights.txt",
             "SUBMISSION.md",
+            "declarations.txt",
         ]
     ]
     items += sorted((NLP / "thumbnails").glob("*.jpeg"))
@@ -98,7 +99,7 @@ def package():
     with ZipFile(source_zip, "w", ZIP_DEFLATED) as archive:
         for path in items:
             archive.write(path, path.relative_to(NLP))
-    for name in ["manuscript.pdf", "supplement.pdf", "highlights.txt", "SUBMISSION.md"]:
+    for name in ["manuscript.pdf", "supplement.pdf", "highlights.txt", "SUBMISSION.md", "declarations.txt"]:
         shutil.copyfile(NLP / name, DELIVERY / name)
     shutil.copyfile(
         OUT / "BioContrastTM-study-data-code.zip",

@@ -1,0 +1,40 @@
+Declaration of competing interest
+
+Manuscript: BioContrastTM: Neighbourhood-preserving contrastive topic modeling of
+pharmaceutical and natural-products literature
+
+Journal: Natural Language Processing Journal (Elsevier)
+
+The authors declare that they have no known competing financial interests or personal
+relationships that could have appeared to influence the work reported in this paper.
+
+Arnob Aich Anurag   - declares no competing interests.
+Faria Sultana       - declares no competing interests.
+Md. Yash Rohan      - declares no competing interests.
+
+
+Funding
+
+This research did not receive any specific grant from funding agencies in the public,
+commercial, or not-for-profit sectors. Any article publishing charge waiver or discount
+applied to this submission under the publisher's country-based policy is a publication
+fee reduction and did not fund the research.
+
+
+Declaration of generative AI and AI-assisted technologies in the manuscript preparation
+process
+
+During preparation of this work the authors used generative AI tools for proofreading and
+spell checking. The authors reviewed and edited the material as needed and take full
+responsibility for the content of the publication.
+
+
+Data availability
+
+The data and analysis code are deposited at Zenodo under DOI 10.5281/zenodo.25651535
+(https://doi.org/10.5281/zenodo.25651535). The analysis code is maintained at
+https://github.com/Arnob10150/biocontrasttm
+
+All authors have read and approved the submitted version of the manuscript.
+
+Date: 2026-12-26

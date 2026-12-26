@@ -10,8 +10,9 @@ Every analyzed article is a peer-reviewed journal article in the Europe PMC MED 
 
 ## Before submission
 
-- The journal's Option C policy requires a repository deposit and a link during submission. The data and code archive is ready for deposit (for example Zenodo, which is free). Add the persistent DOI to the data availability statement and the submission system once the deposit exists.
-- Complete the journal's online declaration tool and upload its Word output. The manuscript retains the authors' previously confirmed no-funding and no-competing-interest statements.
+- The journal's Option C policy requires a repository deposit and a link during submission. The data and code archive is deposited at Zenodo: https://doi.org/10.5281/zenodo.25651535 (published 2026-12-26, CC BY 4.0). The DOI is cited in the data availability statement. Enter the same DOI in the submission system's data-availability step. The analysis code is also on GitHub: https://github.com/Arnob10150/biocontrasttm
+- The manuscript carries the full declarations in its own sections: competing interest (Elsevier's standard wording, naming each author), funding (none), AI assistance, and data availability. If the submission system asks for a separate declaration file, upload `declarations.txt`, or paste its text into the journal's online declaration tool and upload that tool's Word output instead.
+- The article publishing charge waiver or discount for a Bangladesh-based author group is applied automatically by the publisher and does not need to be requested. It is a fee reduction, not research funding, so it is not declared as a funding source.
 - All three authors (Arnob Aich Anurag, Faria Sultana, Md. Yash Rohan) must approve the final text and author order.
 
 ## Scope of the claims
